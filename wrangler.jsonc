@@ -1,0 +1,13 @@
+{
+  "name": "flowerai",
+  "main": "cloudflare/worker.js",
+  "compatibility_date": "2026-01-01",
+  "build": {
+    "command": "npm --prefix frontend install && npm --prefix frontend run build"
+  },
+  "assets": {
+    "directory": "./frontend/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application"
+  }
+}

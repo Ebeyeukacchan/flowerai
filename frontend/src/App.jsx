@@ -41,7 +41,12 @@ import {
   UserPlus
 } from 'lucide-react';
 
-const BACKEND_URL = "http://127.0.0.1:8000";
+const BACKEND_URL = import.meta.env.VITE_API_URL
+  ? import.meta.env.VITE_API_URL.replace(/\/$/, "")
+  : (typeof window !== "undefined" &&
+      (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")
+        ? "http://127.0.0.1:8000"
+        : "");
 
 const OCCASIONS = [
   { name: "Tất cả", icon: "🌸" },
