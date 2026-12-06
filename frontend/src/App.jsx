@@ -1,0 +1,2546 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { 
+  ShoppingBag, 
+  MessageCircle, 
+  Send, 
+  Sparkles, 
+  X, 
+  Trash2, 
+  CheckCircle2, 
+  ArrowRight, 
+  ShieldCheck, 
+  Store, 
+  Clock, 
+  Truck, 
+  Check, 
+  Search, 
+  QrCode, 
+  Banknote, 
+  Copy,
+  Camera,
+  Wand2,
+  Compass,
+  Heart,
+  RefreshCw,
+  Star,
+  Eye,
+  Award,
+  Phone,
+  MapPin,
+  ChevronRight,
+  Volume2,
+  VolumeX,
+  Menu,
+  Flower2,
+  Feather,
+  User,
+  LogOut,
+  Lock,
+  Mail,
+  Package,
+  UserPlus
+} from 'lucide-react';
+
+const BACKEND_URL = "http://127.0.0.1:8000";
+
+const OCCASIONS = [
+  { name: "Tất cả", icon: "🌸" },
+  { name: "Sinh nhật", icon: "🎂" },
+  { name: "Khai trương", icon: "🎉" },
+  { name: "Tình yêu", icon: "💖" },
+  { name: "Tốt nghiệp", icon: "🎓" },
+  { name: "Chia buồn", icon: "🕊️" }
+];
+
+const ZODIAC_DATA = [
+  { sign: "Bạch Dương", date: "21/3 - 19/4", flower: "Hoa Tulip Đỏ & Hồng Môn", meaning: "Nhiệt huyết, dũng cảm và tiên phong dẫn lối", flowerId: 5 },
+  { sign: "Kim Ngưu", date: "20/4 - 20/5", flower: "Hoa Ly Trắng & Lan Hồ Điệp", meaning: "Điềm tĩnh, kiên định và nét đẹp thanh tao quý phái", flowerId: 3 },
+  { sign: "Song Tử", date: "21/5 - 20/6", flower: "Hoa Lavender & Hoa Hồng Kem", meaning: "Thông minh, vui vẻ, biến hóa linh hoạt đầy màu sắc", flowerId: 1 },
+  { sign: "Cự Giải", date: "21/6 - 22/7", flower: "Hoa Hồng Trắng & Hoa Thạch Thảo", meaning: "Tình cảm, dịu dàng, chu đáo hướng về gia đình", flowerId: 7 },
+  { sign: "Sư Tử", date: "23/7 - 22/8", flower: "Hoa Hướng Dương Hoàng Kim", meaning: "Rực rỡ, kiêu hãnh, tự tin và luôn tỏa sáng", flowerId: 2 },
+  { sign: "Xử Nữ", date: "23/8 - 22/9", flower: "Hoa Cúc Tana & Cát Tường", meaning: "Thuần khiết, tỉ mỉ, trân trọng sự hoàn hảo tinh tế", flowerId: 33 },
+  { sign: "Thiên Bình", date: "23/9 - 22/10", flower: "Hoa Hồng Pastel & Cẩm Chướng", meaning: "Cân bằng, thanh lịch, duyên dáng và yêu chuộng cái đẹp", flowerId: 23 },
+  { sign: "Bọ Cạp", date: "23/10 - 21/11", flower: "Hoa Hồng Đỏ Nhung Ecuador", meaning: "Quyến rũ, bí ẩn, đam mê nồng nhiệt và thủy chung", flowerId: 8 },
+  { sign: "Nhân Mã", date: "22/11 - 21/12", flower: "Hoa Cẩm Tú Cầu Xanh Biển", meaning: "Tự do, lạc quan, thích phiêu lưu và khám phá thế giới", flowerId: 10 },
+  { sign: "Ma Kết", date: "22/12 - 19/1", flower: "Lan Mokara & Hoa Baby Trắng", meaning: "Bền bỉ, trách nhiệm, thành công và trường tồn", flowerId: 18 },
+  { sign: "Bảo Bình", date: "20/1 - 18/2", flower: "Hoa Hồng Xanh Cobalt Độc Bản", meaning: "Sáng tạo, độc đáo, nhân ái và tư duy vượt thời đại", flowerId: 28 },
+  { sign: "Song Ngư", date: "19/2 - 20/3", flower: "Hoa Cúc Mẫu Đơn & Baby Pastel", meaning: "Lãng mạn, mơ mộng, tâm hồn nghệ thuật và ngọt ngào", flowerId: 4 }
+];
+
+// Hiệu ứng cánh hoa rơi bồng bềnh
+function FallingPetals() {
+  const petals = Array.from({ length: 18 }).map((_, i) => ({
+    id: i,
+    left: `${(i * 5.6) % 100}%`,
+    animationDuration: `${7 + (i % 6) * 1.5}s`,
+    animationDelay: `${(i % 5) * 1.3}s`,
+    width: `${12 + (i % 4) * 4}px`,
+    height: `${14 + (i % 4) * 5}px`,
+    opacity: 0.4 + (i % 3) * 0.15
+  }));
+
+  return (
+    <div className="falling-petals-layer">
+      {petals.map(p => (
+        <div
+          key={p.id}
+          className="falling-petal"
+          style={{
+            left: p.left,
+            width: p.width,
+            height: p.height,
+            opacity: p.opacity,
+            animationDuration: p.animationDuration,
+            animationDelay: p.animationDelay
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
+export default function App() {
+  const [viewMode, setViewMode] = useState("shop");
+  const [flowers, setFlowers] = useState([]);
+  const [cart, setCart] = useState([]);
+  const [isCartOpen, setIsCartOpen] = useState(false);
+  const [isChatOpen, setIsChatOpen] = useState(false);
+  
+  // State Nhạc Nền Du Dương (Ambient Floral Music)
+  const [isMusicPlaying, setIsMusicPlaying] = useState(false);
+  const audioRef = useRef(null);
+
+  // State Bảng Tiện Ích Thông Minh (Smart Floral Hub) & Thanh Tiện Ích Bên Trái (3 gạch)
+  const [isLeftSidebarOpen, setIsLeftSidebarOpen] = useState(false);
+  const [isToolsOpen, setIsToolsOpen] = useState(false);
+  const [activeToolTab, setActiveToolTab] = useState("scanner");
+
+  // State Xác thực & Phân quyền (Khách hàng vs Quản trị viên)
+  const [authToken, setAuthToken] = useState(() => localStorage.getItem("sf_token") || "");
+  const [authUser, setAuthUser] = useState(() => {
+    try {
+      const saved = localStorage.getItem("sf_user");
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [authRoleTab, setAuthRoleTab] = useState("customer"); // "customer" | "admin"
+  const [authMode, setAuthMode] = useState("login"); // "login" | "register"
+  const [authEmail, setAuthEmail] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+  const [authFullName, setAuthFullName] = useState("");
+  const [authPhone, setAuthPhone] = useState("");
+  const [authAddress, setAuthAddress] = useState("");
+  const [authError, setAuthError] = useState("");
+  const [isAuthLoading, setIsAuthLoading] = useState(false);
+
+  // State Lịch sử đơn hàng của Khách hàng
+  const [myOrders, setMyOrders] = useState([]);
+  const [isLoadingMyOrders, setIsLoadingMyOrders] = useState(false);
+
+  // State Scanner (Nhận diện hoa)
+  const [scanImage, setScanImage] = useState(null);
+  const [scanResult, setScanResult] = useState("");
+  const [isScanning, setIsScanning] = useState(false);
+  const scannerInputRef = useRef(null);
+
+  // State Card Writer (Soạn thiệp AI)
+  const [cardOccasion, setCardOccasion] = useState("Sinh nhật");
+  const [cardRecipient, setCardRecipient] = useState("Bạn gái");
+  const [cardTone, setCardTone] = useState("Ngọt ngào, lãng mạn");
+  const [generatedCard, setGeneratedCard] = useState("");
+  const [isGeneratingCard, setIsGeneratingCard] = useState(false);
+
+  // State Zodiac
+  const [selectedZodiac, setSelectedZodiac] = useState(ZODIAC_DATA[0]);
+
+  // State Order Tracker trong Tiện ích
+  const [trackerCode, setTrackerCode] = useState("");
+  const [trackerResult, setTrackerResult] = useState(null);
+  const [isTrackingOrder, setIsTrackingOrder] = useState(false);
+
+  // State Tìm kiếm & Bộ lọc
+  const [searchTerm, setSearchTerm] = useState("");
+  const [selectedOccasion, setSelectedOccasion] = useState("Tất cả");
+  const [selectedPriceRange, setSelectedPriceRange] = useState("all");
+
+  // State Xem Chi Tiết Hoa Trước Khi Mua (Product Detail Modal)
+  const [selectedFlowerDetail, setSelectedFlowerDetail] = useState(null);
+  const [detailQty, setDetailQty] = useState(1);
+  const [activeDetailTab, setActiveDetailTab] = useState(null);
+
+  // Cẩm nang hướng dẫn chăm sóc hoa chuyên nghiệp theo từng loài hoa
+  const getFlowerCareTips = (flower) => {
+    if (!flower) return [];
+    const main = ((flower.main_flowers || "") + " " + (flower.name || "")).toLowerCase();
+    if (main.includes("hồng")) {
+      return [
+        { icon: "💧", title: "Thay nước mỗi ngày", desc: "Dùng nước sạch mát, thêm 1 gói dưỡng hoa hoặc 2-3 giọt nước chanh để nước luôn trong lành." },
+        { icon: "✂️", title: "Cắt vát gốc 45°", desc: "Cắt vát cành 1-2cm dưới vòi nước chảy để tránh bọt khí làm tắc mao mạch hút nước." },
+        { icon: "🍃", title: "Vặt sạch lá ngập", desc: "Tuốt bỏ hết phần lá ngập dưới nước bình để cuống hoa không bị vi khuẩn phân hủy." },
+        { icon: "🌡️", title: "Nhiệt độ lý tưởng", desc: "Đặt hoa nơi mát mẻ 18°C - 24°C, tránh gió quạt hoặc điều hòa thổi trực tiếp." }
+      ];
+    } else if (main.includes("hướng dương")) {
+      return [
+        { icon: "💧", title: "Mực nước bình cao", desc: "Hướng dương uống nhiều nước, hãy duy trì mực nước bình ngập 10 - 15cm cành." },
+        { icon: "☀️", title: "Ánh sáng tán xạ", desc: "Thích ánh sáng tự nhiên dịu nhẹ buổi sớm, tuyệt đối tránh nắng gắt buổi trưa." },
+        { icon: "✂️", title: "Tỉa cành đều đặn", desc: "Cắt vát cuống 1-2 ngày/lần để kích thích nhụy hoa nở bung xòe tròn rực rỡ." },
+        { icon: "⏳", title: "Độ bền hoa", desc: "Hoa hướng dương Đà Lạt tươi bền từ 6 - 9 ngày khi được cấp đủ nước." }
+      ];
+    } else if (main.includes("lan") || main.includes("điệp")) {
+      return [
+        { icon: "💧", title: "Tưới nhẹ vào gốc", desc: "Tưới ẩm gốc 1-2 lần/tuần, tuyệt đối không xịt đọng nước lên cánh hoa lan." },
+        { icon: "🌡️", title: "Không gian thoáng", desc: "Nhiệt độ phòng 20°C - 28°C, tránh ánh nắng chiếu trực tiếp và tránh đĩa hoa quả chín." },
+        { icon: "🌿", title: "Dưỡng cành", desc: "Sau khi tàn hoa, cắt cuống cách mắt đốt 2-3cm để cây tiếp tục đâm chồi mới." },
+        { icon: "⏳", title: "Độ bền quý tộc", desc: "Lan hồ điệp nhập khẩu có độ bền đỉnh cao từ 3 - 6 tuần tươi thắm." }
+      ];
+    } else if (main.includes("tulip")) {
+      return [
+        { icon: "🧊", title: "Thả đá lạnh", desc: "Tulip rất chuộng nước lạnh; thả 1-2 viên đá lạnh vào bình mỗi sáng giúp thân đứng thẳng." },
+        { icon: "✂️", title: "Cắt cành thẳng", desc: "Cắt tỉa nhẹ 0.5cm mỗi ngày bằng dao sắc bén để phần cuống không bị úng nhũn." },
+        { icon: "☀️", title: "Tránh ethylene", desc: "Để xa hoa quả chín như chuối, táo vì khí ethylene thúc đẩy tulip nhanh bung cánh." },
+        { icon: "⏳", title: "Độ bền kiêu sa", desc: "Tulip giữ trọn nét thanh tao kiêu kỳ từ 5 - 8 ngày trong phòng máy lạnh." }
+      ];
+    } else {
+      return [
+        { icon: "💧", title: "Thay nước sạch", desc: "Thay nước sạch mỗi ngày, rửa sạch bình cắm để vi khuẩn không sinh sôi." },
+        { icon: "✂️", title: "Cắt gốc chéo 45°", desc: "Dùng kéo sắc cắt vát gốc cành 1-2cm mỗi ngày để hoa hút nước tốt nhất." },
+        { icon: "🍃", title: "Tỉa bỏ lá ngập", desc: "Tuốt sạch lá dưới mực nước, loại bỏ cánh hoa ngoài dập nếu có." },
+        { icon: "☀️", title: "Vị trí đặt hoa", desc: "Để hoa nơi thoáng mát (20°C - 25°C), tránh gió điều hòa và ánh nắng gắt." }
+      ];
+    }
+  };
+
+  // State Admin
+  const [adminOrders, setAdminOrders] = useState([]);
+  
+  // State Form Đặt hàng
+  const [isCheckoutStep, setIsCheckoutStep] = useState(false);
+  const [orderSuccess, setOrderSuccess] = useState(null);
+  const [paymentMethod, setPaymentMethod] = useState("vietqr");
+  const [customerName, setCustomerName] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
+  const [deliveryAddress, setDeliveryAddress] = useState("");
+  const [cardMessage, setCardMessage] = useState("");
+  const [isSubmittingOrder, setIsSubmittingOrder] = useState(false);
+
+  // State Chatbot
+  const [messages, setMessages] = useState([
+    {
+      sender: "bot",
+      text: "Xin chào bạn! Mình là Florist AI - Trợ lý hoa tươi thông minh của tiệm 🌸🌿\nBạn cần tư vấn hoa dịp sinh nhật, kỷ niệm, khai trương hoặc cần nhận diện loài hoa nào để mình hỗ trợ nhé!"
+    }
+  ]);
+  const [inputMessage, setInputMessage] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const [chatImage, setChatImage] = useState(null);
+  const chatFileRef = useRef(null);
+
+  // Tự động kích hoạt nhạc du dương ngay khi người dùng chạm vào web lần đầu
+  useEffect(() => {
+    const handleFirstTouch = () => {
+      if (audioRef.current && !isMusicPlaying) {
+        audioRef.current.volume = 0.35;
+        audioRef.current.play().then(() => {
+          setIsMusicPlaying(true);
+        }).catch(() => {
+          // Trình duyệt chặn autoplay khi chưa có cử chỉ trực tiếp
+        });
+      }
+    };
+
+    window.addEventListener('click', handleFirstTouch, { once: true });
+    window.addEventListener('keydown', handleFirstTouch, { once: true });
+    window.addEventListener('touchstart', handleFirstTouch, { once: true });
+
+    return () => {
+      window.removeEventListener('click', handleFirstTouch);
+      window.removeEventListener('keydown', handleFirstTouch);
+      window.removeEventListener('touchstart', handleFirstTouch);
+    };
+  }, [isMusicPlaying]);
+
+  const toggleMusic = (e) => {
+    if (e) e.stopPropagation();
+    if (!audioRef.current) return;
+    if (isMusicPlaying) {
+      audioRef.current.pause();
+      setIsMusicPlaying(false);
+    } else {
+      audioRef.current.volume = 0.35;
+      audioRef.current.play().then(() => {
+        setIsMusicPlaying(true);
+      }).catch(err => console.error("Lỗi phát nhạc:", err));
+    }
+  };
+
+  // 1. Tải danh sách hoa
+  useEffect(() => {
+    fetch(`${BACKEND_URL}/api/flowers/`)
+      .then(res => res.json())
+      .then(data => setFlowers(data))
+      .catch(err => console.error("Lỗi tải hoa:", err));
+  }, []);
+
+  // 1b. Khôi phục phiên đăng nhập từ localStorage
+  useEffect(() => {
+    if (!authToken) return;
+    fetch(`${BACKEND_URL}/api/auth/me`, {
+      headers: { Authorization: `Bearer ${authToken}` }
+    })
+      .then(res => {
+        if (!res.ok) throw new Error("Token hết hạn");
+        return res.json();
+      })
+      .then(data => {
+        if (data.user) {
+          setAuthUser(data.user);
+          localStorage.setItem("sf_user", JSON.stringify(data.user));
+          if (data.user.full_name) setCustomerName(prev => prev || data.user.full_name);
+          if (data.user.phone) setCustomerPhone(prev => prev || data.user.phone);
+          if (data.user.address) setDeliveryAddress(prev => prev || data.user.address);
+        }
+      })
+      .catch(() => {
+        setAuthToken("");
+        setAuthUser(null);
+        localStorage.removeItem("sf_token");
+        localStorage.removeItem("sf_user");
+      });
+  }, [authToken]);
+
+  const openAuthModal = (roleTab = "customer", mode = "login") => {
+    setAuthRoleTab(roleTab);
+    setAuthMode(roleTab === "admin" ? "login" : mode);
+    setAuthError("");
+    setIsAuthModalOpen(true);
+  };
+
+  const handleAuthSubmit = async (e) => {
+    e.preventDefault();
+    setAuthError("");
+    setIsAuthLoading(true);
+    try {
+      const isRegister = authRoleTab === "customer" && authMode === "register";
+      const endpoint = isRegister ? "/api/auth/register" : "/api/auth/login";
+      const payload = isRegister
+        ? {
+            full_name: authFullName,
+            email: authEmail,
+            password: authPassword,
+            phone: authPhone,
+            address: authAddress
+          }
+        : {
+            email: authEmail,
+            password: authPassword,
+            expected_role: authRoleTab
+          };
+
+      const res = await fetch(`${BACKEND_URL}${endpoint}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAuthError(data.detail || "Không thể đăng nhập. Vui lòng kiểm tra lại thông tin.");
+        return;
+      }
+
+      setAuthToken(data.access_token);
+      setAuthUser(data.user);
+      localStorage.setItem("sf_token", data.access_token);
+      localStorage.setItem("sf_user", JSON.stringify(data.user));
+
+      if (data.user.full_name) setCustomerName(data.user.full_name);
+      if (data.user.phone) setCustomerPhone(data.user.phone);
+      if (data.user.address) setDeliveryAddress(data.user.address);
+
+      setIsAuthModalOpen(false);
+      setAuthPassword("");
+
+      if (data.user.role === "admin") {
+        setViewMode("admin");
+      } else {
+        setViewMode("shop");
+      }
+    } catch (err) {
+      setAuthError("Lỗi kết nối máy chủ xác thực!");
+    } finally {
+      setIsAuthLoading(false);
+    }
+  };
+
+  const handleLogout = () => {
+    setAuthToken("");
+    setAuthUser(null);
+    setAdminOrders([]);
+    setMyOrders([]);
+    localStorage.removeItem("sf_token");
+    localStorage.removeItem("sf_user");
+    setViewMode("shop");
+    setIsLeftSidebarOpen(false);
+  };
+
+  const fillDemoAccount = (role) => {
+    setAuthError("");
+    if (role === "admin") {
+      setAuthRoleTab("admin");
+      setAuthMode("login");
+      setAuthEmail("admin@smartflower.vn");
+      setAuthPassword("admin123");
+    } else {
+      setAuthRoleTab("customer");
+      setAuthMode("login");
+      setAuthEmail("khach@smartflower.vn");
+      setAuthPassword("khach123");
+    }
+  };
+
+  // 2. Tải danh sách đơn hàng cho Admin (yêu cầu token Admin)
+  const fetchAdminOrders = () => {
+    if (!authToken || authUser?.role !== "admin") return;
+    fetch(`${BACKEND_URL}/api/orders/`, {
+      headers: { Authorization: `Bearer ${authToken}` }
+    })
+      .then(res => {
+        if (!res.ok) throw new Error("Không có quyền quản trị");
+        return res.json();
+      })
+      .then(data => setAdminOrders(Array.isArray(data) ? data : []))
+      .catch(err => console.error("Lỗi tải đơn hàng:", err));
+  };
+
+  // 2b. Tải lịch sử đơn hàng của Khách hàng hiện tại
+  const fetchMyOrders = () => {
+    if (!authToken) return;
+    setIsLoadingMyOrders(true);
+    fetch(`${BACKEND_URL}/api/orders/my`, {
+      headers: { Authorization: `Bearer ${authToken}` }
+    })
+      .then(res => res.json())
+      .then(data => setMyOrders(Array.isArray(data) ? data : []))
+      .catch(err => console.error("Lỗi tải đơn cá nhân:", err))
+      .finally(() => setIsLoadingMyOrders(false));
+  };
+
+  useEffect(() => {
+    if (viewMode === "admin") {
+      if (authUser?.role !== "admin") {
+        setViewMode("shop");
+        openAuthModal("admin", "login");
+      } else {
+        fetchAdminOrders();
+      }
+    } else if (viewMode === "myOrders") {
+      if (!authUser) {
+        setViewMode("shop");
+        openAuthModal("customer", "login");
+      } else {
+        fetchMyOrders();
+      }
+    }
+  }, [viewMode, authUser, authToken]);
+
+  // 3. Đổi trạng thái đơn hàng (Admin)
+  const handleUpdateStatus = async (orderId, newStatus) => {
+    try {
+      const res = await fetch(`${BACKEND_URL}/api/orders/${orderId}/status`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${authToken}`
+        },
+        body: JSON.stringify({ status: newStatus })
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        alert(errData.detail || "Không có quyền cập nhật trạng thái!");
+        return;
+      }
+      fetchAdminOrders();
+    } catch (err) {
+      alert("Lỗi khi cập nhật trạng thái!");
+    }
+  };
+
+  // 4. Giỏ hàng
+  const addToCart = (flower) => {
+    setCart(prev => {
+      const existing = prev.find(item => item.id === flower.id);
+      if (existing) {
+        return prev.map(item => item.id === flower.id ? { ...item, qty: item.qty + 1 } : item);
+      }
+      return [...prev, { ...flower, qty: 1 }];
+    });
+  };
+
+  const removeFromCart = (id) => {
+    setCart(prev => prev.filter(item => item.id !== id));
+  };
+
+  const totalCartPrice = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+
+  // 5. Xử lý định dạng văn bản (Loại bỏ triệt để mọi dấu ** và in đậm bằng màu mận quý phái)
+  const renderFormattedText = (text) => {
+    if (!text) return "";
+    const cleanStr = text.replace(/##/g, "").trim();
+    const lines = cleanStr.split("\n");
+    return lines.map((line, lIdx) => {
+      if (line.includes("**")) {
+        const parts = line.split(/(\*\*.*?\*\*)/g);
+        return (
+          <p key={lIdx} style={{ margin: "4px 0", lineHeight: "1.6" }}>
+            {parts.map((part, pIdx) => {
+              if (part.startsWith("**") && part.endsWith("**")) {
+                return (
+                  <strong key={pIdx} style={{ color: "#be123c", fontWeight: "700" }}>
+                    {part.slice(2, -2)}
+                  </strong>
+                );
+              }
+              return part.replace(/\*\*/g, "");
+            })}
+          </p>
+        );
+      }
+      return (
+        <p key={lIdx} style={{ margin: "4px 0", lineHeight: "1.6" }}>
+          {line.replace(/\*\*/g, "")}
+        </p>
+      );
+    });
+  };
+
+  // 6. Gửi tin nhắn tới AI Chatbot
+  const handleSendMessage = async (customText = null) => {
+    const textToSend = customText || inputMessage;
+    const imgToSend = chatImage;
+    if (!textToSend.trim() && !imgToSend) return;
+    if (isLoading) return;
+
+    const userMsg = {
+      sender: "user",
+      text: textToSend.trim() || (imgToSend ? "Nhờ shop nhận diện giúp mình bông hoa trong ảnh này nhé! 🌸" : ""),
+      image: imgToSend
+    };
+
+    setMessages(prev => [...prev, userMsg]);
+    if (!customText) setInputMessage("");
+    setChatImage(null);
+    if (chatFileRef.current) chatFileRef.current.value = "";
+    setIsLoading(true);
+
+    try {
+      const res = await fetch(`${BACKEND_URL}/api/chat/`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ 
+          message: userMsg.text,
+          image_base64: imgToSend
+        })
+      });
+      const data = await res.json();
+      setMessages(prev => [...prev, { sender: "bot", text: data.reply }]);
+    } catch (error) {
+      setMessages(prev => [...prev, { 
+        sender: "bot", 
+        text: "Ôi, không thể kết nối tới máy chủ AI. Bạn kiểm tra xem Backend FastAPI đã bật chưa nhé!" 
+      }]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // 7. Nhận diện ảnh hoa trong Bảng Tiện Ích
+  const handleScanFlower = async () => {
+    if (!scanImage) {
+      alert("Vui lòng tải lên một bức ảnh hoa cần nhận diện!");
+      return;
+    }
+    setIsScanning(true);
+    setScanResult("");
+    try {
+      const res = await fetch(`${BACKEND_URL}/api/chat/`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: "Hãy nhận diện chi tiết loài hoa trong ảnh này: Tên hoa là gì, biểu tượng và ý nghĩa cảm xúc, kèm lời khuyên chăm sóc ngắn gọn. Gợi ý 1-2 mẫu hoa tương tự của shop.",
+          image_base64: scanImage
+        })
+      });
+      const data = await res.json();
+      setScanResult(data.reply);
+    } catch (err) {
+      setScanResult("Không thể nhận diện lúc này, bạn thử lại sau ít giây nhé!");
+    } finally {
+      setIsScanning(false);
+    }
+  };
+
+  // 8. Soạn thiệp AI trong Bảng Tiện Ích
+  const handleGenerateCard = async () => {
+    setIsGeneratingCard(true);
+    try {
+      const prompt = `Bạn là chuyên gia viết lời chúc thiệp tặng hoa. Hãy viết 2 lời chúc thật ngọt ngào, tinh tế, giàu cảm xúc cho dịp [${cardOccasion}], người nhận là [${cardRecipient}], phong cách [${cardTone}]. Viết súc tích, chạm tới trái tim (mỗi mẫu 2-3 câu).`;
+      const res = await fetch(`${BACKEND_URL}/api/chat/`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: prompt })
+      });
+      const data = await res.json();
+      setGeneratedCard(data.reply);
+    } catch (err) {
+      setGeneratedCard("Chúc bạn một ngày luôn ngập tràn hoa thơm, niềm vui và hạnh phúc viên mãn!");
+    } finally {
+      setIsGeneratingCard(false);
+    }
+  };
+
+  // 9. Tra cứu đơn hàng nhanh trong Bảng Tiện Ích
+  const handleTrackOrder = async () => {
+    if (!trackerCode.trim()) {
+      alert("Vui lòng nhập mã đơn hàng (ví dụ: DH-1001)!");
+      return;
+    }
+    setIsTrackingOrder(true);
+    setTrackerResult(null);
+    try {
+      const codeClean = trackerCode.trim().toUpperCase();
+      const res = await fetch(`${BACKEND_URL}/api/orders/track/${encodeURIComponent(codeClean)}`);
+      if (res.ok) {
+        const found = await res.json();
+        setTrackerResult(found);
+      } else {
+        setTrackerResult({ notFound: true, code: codeClean });
+      }
+    } catch (err) {
+      alert("Lỗi khi kết nối máy chủ tra cứu!");
+    } finally {
+      setIsTrackingOrder(false);
+    }
+  };
+
+  // 10. Đặt hàng
+  const handlePlaceOrder = async (e) => {
+    e.preventDefault();
+    if (!customerName || !customerPhone || !deliveryAddress) {
+      alert("Vui lòng nhập đầy đủ Tên, SĐT và Địa chỉ giao hoa!");
+      return;
+    }
+
+    setIsSubmittingOrder(true);
+    const orderPayload = {
+      customer_name: customerName,
+      customer_phone: customerPhone,
+      delivery_address: deliveryAddress,
+      card_message: cardMessage,
+      total_amount: totalCartPrice,
+      items: cart.map(item => ({
+        flower_id: item.id,
+        flower_name: item.name,
+        price: item.price,
+        quantity: item.qty
+      }))
+    };
+
+    try {
+      const res = await fetch(`${BACKEND_URL}/api/orders/`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(orderPayload)
+      });
+      const data = await res.json();
+      setOrderSuccess({ ...data, method: paymentMethod });
+      setCart([]);
+    } catch (err) {
+      alert("Lỗi khi gửi đơn hàng!");
+    } finally {
+      setIsSubmittingOrder(false);
+    }
+  };
+
+  // Lọc sản phẩm
+  const filteredFlowers = flowers.filter(f => {
+    const term = searchTerm.toLowerCase();
+    const matchSearch = f.name.toLowerCase().includes(term) ||
+                        (f.meaning && f.meaning.toLowerCase().includes(term)) ||
+                        (f.main_flowers && f.main_flowers.toLowerCase().includes(term));
+    const matchOccasion = selectedOccasion === "Tất cả" || (f.occasion && f.occasion.includes(selectedOccasion));
+    let matchPrice = true;
+    if (selectedPriceRange === "under500") matchPrice = f.price < 500000;
+    else if (selectedPriceRange === "500to700") matchPrice = f.price >= 500000 && f.price <= 700000;
+    else if (selectedPriceRange === "above700") matchPrice = f.price > 700000;
+    return matchSearch && matchOccasion && matchPrice;
+  });
+
+  return (
+    <div>
+      {/* 0. AUDIO ELEMENT PHÁT BÀI CHĂM HOA - MONO */}
+      <audio ref={audioRef} src="/cham-hoa-mono.m4a" loop preload="auto" />
+
+      {/* 1. TOP ANNOUNCEMENT BAR */}
+      <div className="announcement-bar">
+        <span><strong>Smart Flower</strong> — Giao hoa tươi hỏa tốc 60 phút nội thành</span>
+        <span style={{ opacity: 0.45 }}>•</span>
+        <span>Tặng kèm thiệp thiết kế & Trợ lý AI tư vấn 24/7</span>
+      </div>
+
+      {/* 2. HEADER (THANH 3 GẠCH BÊN TAY TRÁI + LOGO THANH LỊCH) */}
+      <header className="header">
+        <div className="container header-content">
+          <div className="header-left-group">
+            {/* NÚT 3 GẠCH BÊN TAY TRÁI MỞ THANH TIỆN ÍCH */}
+            <button
+              className={`hamburger-menu-btn ${isLeftSidebarOpen ? 'active' : ''}`}
+              onClick={() => setIsLeftSidebarOpen(!isLeftSidebarOpen)}
+              title="Mở thanh tiện ích AI"
+              aria-label="Mở thanh tiện ích"
+            >
+              <Menu size={20} strokeWidth={2.1} />
+            </button>
+
+            <a href="#" className="logo" onClick={(e) => { e.preventDefault(); setViewMode("shop"); }}>
+              <div className="logo-badge">
+                <Flower2 size={21} color="#9f2c48" strokeWidth={1.8} />
+              </div>
+              <div>
+                <div className="logo-title">Smart Flower</div>
+                <div className="logo-subtitle">Botanical & AI Studio</div>
+              </div>
+            </a>
+          </div>
+
+          <div className="header-actions">
+            {/* NÚT BẬT / TẮT NHẠC CHĂM HOA TRÊN HEADER */}
+            <button 
+              className="music-header-btn"
+              onClick={toggleMusic}
+              title={isMusicPlaying ? "Tạm dừng bài Chăm Hoa" : "Phát bài Chăm Hoa"}
+            >
+              {isMusicPlaying ? <Volume2 size={16} color="#8f233d" /> : <VolumeX size={16} />}
+              <span>Chăm Hoa</span>
+              <div className="soundwave-bars">
+                <div className={`soundwave-bar ${isMusicPlaying ? 'playing' : ''}`}></div>
+                <div className={`soundwave-bar ${isMusicPlaying ? 'playing' : ''}`}></div>
+                <div className={`soundwave-bar ${isMusicPlaying ? 'playing' : ''}`}></div>
+                <div className={`soundwave-bar ${isMusicPlaying ? 'playing' : ''}`}></div>
+              </div>
+            </button>
+
+            {/* KHU VỰC TÀI KHOẢN & PHÂN QUYỀN (KHÁCH HÀNG / QUẢN TRỊ VIÊN) */}
+            {!authUser ? (
+              <button
+                className="cart-btn auth-header-btn"
+                onClick={() => openAuthModal("customer", "login")}
+              >
+                <User size={16} />
+                <span>Đăng nhập</span>
+              </button>
+            ) : authUser.role === "admin" ? (
+              <>
+                <button
+                  className="cart-btn"
+                  style={{ background: viewMode === "admin" ? "#fff1f5" : "#ffffff", color: "#8f233d" }}
+                  onClick={() => setViewMode(viewMode === "admin" ? "shop" : "admin")}
+                >
+                  {viewMode === "admin" ? <Store size={16} /> : <ShieldCheck size={16} />}
+                  <span>{viewMode === "admin" ? "Cửa Hàng" : "Quản Trị"}</span>
+                </button>
+                <button
+                  className="cart-btn logout-icon-btn"
+                  onClick={handleLogout}
+                  title={`Đăng xuất (${authUser.full_name})`}
+                >
+                  <LogOut size={15} />
+                  <span>Đăng xuất</span>
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  className="cart-btn"
+                  style={{ background: viewMode === "myOrders" ? "#fff1f5" : "#ffffff", color: "#8f233d" }}
+                  onClick={() => setViewMode(viewMode === "myOrders" ? "shop" : "myOrders")}
+                  title="Xem lịch sử đơn hàng của bạn"
+                >
+                  <User size={15} />
+                  <span>{authUser.full_name}</span>
+                </button>
+                <button
+                  className="cart-btn logout-icon-btn"
+                  onClick={handleLogout}
+                  title="Đăng xuất tài khoản"
+                >
+                  <LogOut size={15} />
+                </button>
+              </>
+            )}
+
+            {/* NÚT GIỎ HÀNG */}
+            {viewMode !== "admin" && (
+              <button className="cart-btn" onClick={() => { setIsCartOpen(true); setIsCheckoutStep(false); setOrderSuccess(null); }}>
+                <ShoppingBag size={16} />
+                <span>Giỏ Hàng</span>
+                {cart.length > 0 && <span className="badge">{cart.reduce((s, i) => s + i.qty, 0)}</span>}
+              </button>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* THANH TIỆN ÍCH TRƯỢT TỪ BÊN TAY TRÁI (LEFT UTILITY DRAWER) */}
+      {isLeftSidebarOpen && (
+        <div className="left-drawer-backdrop" onClick={() => setIsLeftSidebarOpen(false)} />
+      )}
+      <aside className={`left-utility-drawer ${isLeftSidebarOpen ? 'open' : ''}`} aria-label="Thanh tiện ích Smart Flower">
+        <div className="left-drawer-header">
+          <div className="left-drawer-brand">
+            <div className="left-drawer-logo-icon">
+              <Flower2 size={20} color="#9f2c48" strokeWidth={1.8} />
+            </div>
+            <div>
+              <div className="left-drawer-title">Smart Flower</div>
+              <div className="left-drawer-sub">Tiện Ích Thông Minh</div>
+            </div>
+          </div>
+          <button
+            className="left-drawer-close"
+            onClick={() => setIsLeftSidebarOpen(false)}
+            aria-label="Đóng thanh tiện ích"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="left-drawer-body">
+          {/* THẺ TÀI KHOẢN TRONG THANH BÊN TRÁI */}
+          <div className="left-drawer-account-box">
+            {authUser ? (
+              <div className="left-drawer-user-info">
+                <div className="left-drawer-user-avatar">
+                  {authUser.role === "admin" ? <ShieldCheck size={18} /> : <User size={18} />}
+                </div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div className="left-drawer-user-name">{authUser.full_name}</div>
+                  <div className="left-drawer-user-role">
+                    {authUser.role === "admin" ? "Quản trị viên hệ thống" : "Khách hàng thành viên"}
+                  </div>
+                </div>
+                <button
+                  className="left-drawer-logout-mini"
+                  onClick={handleLogout}
+                  title="Đăng xuất"
+                >
+                  <LogOut size={15} />
+                </button>
+              </div>
+            ) : (
+              <div className="left-drawer-auth-btns">
+                <button
+                  className="left-drawer-auth-btn primary"
+                  onClick={() => { setIsLeftSidebarOpen(false); openAuthModal("customer", "login"); }}
+                >
+                  <User size={15} />
+                  <span>Khách hàng</span>
+                </button>
+                <button
+                  className="left-drawer-auth-btn secondary"
+                  onClick={() => { setIsLeftSidebarOpen(false); openAuthModal("admin", "login"); }}
+                >
+                  <ShieldCheck size={15} />
+                  <span>Quản trị viên</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="left-drawer-section-label">Tiện Ích AI Độc Bản</div>
+
+          <button
+            className="left-drawer-item"
+            onClick={() => { setIsLeftSidebarOpen(false); setIsToolsOpen(true); setActiveToolTab("scanner"); }}
+          >
+            <span className="left-drawer-item-icon"><Camera size={18} /></span>
+            <div className="left-drawer-item-text">
+              <div className="left-drawer-item-name">
+                AI Nhận Diện Hoa <span className="left-drawer-pill">Hot</span>
+              </div>
+              <div className="left-drawer-item-desc">Tải ảnh hoa để AI phân tích tên & ý nghĩa</div>
+            </div>
+            <ChevronRight size={15} className="left-drawer-arrow" />
+          </button>
+
+          <button
+            className="left-drawer-item"
+            onClick={() => { setIsLeftSidebarOpen(false); setIsToolsOpen(true); setActiveToolTab("cardWriter"); }}
+          >
+            <span className="left-drawer-item-icon"><Feather size={18} /></span>
+            <div className="left-drawer-item-text">
+              <div className="left-drawer-item-name">AI Soạn Thiệp Cảm Xúc</div>
+              <div className="left-drawer-item-desc">Chắp bút lời chúc tinh tế theo từng dịp</div>
+            </div>
+            <ChevronRight size={15} className="left-drawer-arrow" />
+          </button>
+
+          <button
+            className="left-drawer-item"
+            onClick={() => { setIsLeftSidebarOpen(false); setIsToolsOpen(true); setActiveToolTab("zodiac"); }}
+          >
+            <span className="left-drawer-item-icon"><Compass size={18} /></span>
+            <div className="left-drawer-item-text">
+              <div className="left-drawer-item-name">Hoa 12 Cung Hoàng Đạo</div>
+              <div className="left-drawer-item-desc">Khám phá loài hoa bản mệnh & may mắn</div>
+            </div>
+            <ChevronRight size={15} className="left-drawer-arrow" />
+          </button>
+
+          <button
+            className="left-drawer-item"
+            onClick={() => { setIsLeftSidebarOpen(false); setIsToolsOpen(true); setActiveToolTab("orderTracker"); }}
+          >
+            <span className="left-drawer-item-icon"><Search size={18} /></span>
+            <div className="left-drawer-item-text">
+              <div className="left-drawer-item-name">Tra Cứu Đơn Hàng</div>
+              <div className="left-drawer-item-desc">Theo dõi hành trình cắm hoa & giao hàng</div>
+            </div>
+            <ChevronRight size={15} className="left-drawer-arrow" />
+          </button>
+
+          <button
+            className="left-drawer-item"
+            onClick={() => { setIsLeftSidebarOpen(false); setIsChatOpen(true); }}
+          >
+            <span className="left-drawer-item-icon"><MessageCircle size={18} /></span>
+            <div className="left-drawer-item-text">
+              <div className="left-drawer-item-name">Trò Chuyện Florist AI</div>
+              <div className="left-drawer-item-desc">Tư vấn chọn bó hoa phù hợp 24/7</div>
+            </div>
+            <ChevronRight size={15} className="left-drawer-arrow" />
+          </button>
+
+          <div className="left-drawer-divider" />
+          <div className="left-drawer-section-label">Trải Nghiệm & Tài Khoản</div>
+
+          <button
+            className={`left-drawer-item ${isMusicPlaying ? 'is-active' : ''}`}
+            onClick={toggleMusic}
+          >
+            <span className="left-drawer-item-icon">
+              {isMusicPlaying ? <Volume2 size={18} /> : <VolumeX size={18} />}
+            </span>
+            <div className="left-drawer-item-text">
+              <div className="left-drawer-item-name">Nhạc nền: Chăm Hoa</div>
+              <div className="left-drawer-item-desc">
+                {isMusicPlaying ? "Đang phát — bấm để tạm dừng" : "Bấm để phát giai điệu thư giãn"}
+              </div>
+            </div>
+          </button>
+
+          {authUser?.role === "customer" && (
+            <button
+              className={`left-drawer-item ${viewMode === "myOrders" ? 'is-active' : ''}`}
+              onClick={() => {
+                setViewMode(viewMode === "myOrders" ? "shop" : "myOrders");
+                setIsLeftSidebarOpen(false);
+              }}
+            >
+              <span className="left-drawer-item-icon">
+                {viewMode === "myOrders" ? <Store size={18} /> : <Package size={18} />}
+              </span>
+              <div className="left-drawer-item-text">
+                <div className="left-drawer-item-name">
+                  {viewMode === "myOrders" ? "Quay Lại Cửa Hàng" : "Đơn Hàng Của Tôi"}
+                </div>
+                <div className="left-drawer-item-desc">Xem lịch sử đặt hoa & trạng thái giao</div>
+              </div>
+              <ChevronRight size={15} className="left-drawer-arrow" />
+            </button>
+          )}
+
+          {authUser?.role === "admin" && (
+            <button
+              className={`left-drawer-item ${viewMode === "admin" ? 'is-active' : ''}`}
+              onClick={() => {
+                setViewMode(viewMode === "admin" ? "shop" : "admin");
+                setIsLeftSidebarOpen(false);
+              }}
+            >
+              <span className="left-drawer-item-icon">
+                {viewMode === "admin" ? <Store size={18} /> : <ShieldCheck size={18} />}
+              </span>
+              <div className="left-drawer-item-text">
+                <div className="left-drawer-item-name">
+                  {viewMode === "admin" ? "Quay Lại Cửa Hàng" : "Quản Trị Đơn Hàng"}
+                </div>
+                <div className="left-drawer-item-desc">Quản lý toàn bộ đơn đặt hoa & trạng thái</div>
+              </div>
+              <ChevronRight size={15} className="left-drawer-arrow" />
+            </button>
+          )}
+        </div>
+
+        <div className="left-drawer-footer">
+          Smart Flower Studio • 100% Hoa Tươi Đà Lạt
+        </div>
+      </aside>
+
+      {/* 3. SHOP VIEW */}
+      {viewMode === "shop" ? (
+        <main className="container">
+          {/* HERO EDITORIAL FLORAL BOUTIQUE (GIỮ NGUYÊN KHUNG HOA LEO TINH XẢO, NỘI DUNG SANG TRỌNG, TRƯỞNG THÀNH) */}
+          <div className="hero-aristocrat-container">
+            {/* Dây hoa leo nghệ thuật ôm góc và viền khung hộp (Giữ nguyên theo yêu cầu) */}
+            <img src="/corner-rose-vine.png" alt="" className="hero-corner-vine-tl" />
+            <img src="/corner-rose-vine.png" alt="" className="hero-corner-vine-tr" />
+            <img src="/climbing-floral-stem.png" alt="" className="hero-climbing-stem-left" />
+            <img src="/climbing-floral-stem.png" alt="" className="hero-climbing-stem-right" />
+
+            <div className="hero-editorial-inner">
+              <div className="hero-editorial-eyebrow">
+                <span>SMART FLOWER</span>
+                <span className="eyebrow-dot">•</span>
+                <span>BOTANICAL & AI STUDIO</span>
+              </div>
+
+              <h1 className="hero-editorial-title">Smart Flower</h1>
+
+              <div className="hero-editorial-ornament">
+                <span className="ornament-line" />
+                <span className="ornament-star">✦</span>
+                <span className="ornament-line" />
+              </div>
+
+              <p className="hero-editorial-subtitle">
+                Trao gửi yêu thương qua ngôn ngữ tinh khôi của loài hoa
+              </p>
+
+              <p className="hero-editorial-desc">
+                Tuyển chọn hoa tươi Đà Lạt mỗi sáng theo phong cách boutique đương đại, kết hợp trợ lý
+                Trí Tuệ Nhân Tạo giúp bạn nhận diện loài hoa, thấu hiểu ý nghĩa và chắp bút lời chúc tinh tế.
+              </p>
+
+              <div className="hero-editorial-actions">
+                <button className="hero-btn-primary" onClick={() => setIsChatOpen(true)}>
+                  <MessageCircle size={17} />
+                  <span>Trò chuyện Florist AI</span>
+                </button>
+                <button
+                  className="hero-btn-outline"
+                  onClick={() => setIsLeftSidebarOpen(true)}
+                >
+                  <Menu size={17} />
+                  <span>Mở Thanh Tiện Ích AI</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Dải cam kết thanh lịch mạ vàng */}
+            <div className="hero-aristocrat-footer">
+              <div className="royal-highlight-item">
+                <Truck size={15} color="#b5863d" />
+                <span>Giao hỏa tốc 60 phút</span>
+              </div>
+              <div className="royal-highlight-item">
+                <CheckCircle2 size={15} color="#b5863d" />
+                <span>100% Hoa tươi tuyển chọn</span>
+              </div>
+              <div className="royal-highlight-item">
+                <Sparkles size={15} color="#b5863d" />
+                <span>Tặng thiệp thiết kế AI</span>
+              </div>
+              <div className="royal-highlight-item">
+                <Star size={15} color="#b5863d" fill="#b5863d" />
+                <span>Đánh giá 4.9 / 5</span>
+              </div>
+            </div>
+          </div>
+
+          {/* 5. BỘ LỌC CÁNH HOA & LÁ BIẾC */}
+          <div className="filter-section">
+            <div className="categories-bar">
+              {OCCASIONS.map(occ => (
+                <button
+                  key={occ.name}
+                  className={`category-pill ${selectedOccasion === occ.name ? 'active' : 'inactive'}`}
+                  onClick={() => setSelectedOccasion(occ.name)}
+                >
+                  <span>{occ.icon}</span>
+                  <span>{occ.name}</span>
+                </button>
+              ))}
+            </div>
+
+            <div className="filter-row">
+              <div className="search-input-box">
+                <Search size={18} />
+                <input 
+                  type="text" 
+                  placeholder="Tìm kiếm hoa theo tên, loài hoa (hồng, tulip, hướng dương, lan...), ý nghĩa..." 
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                />
+              </div>
+              <select 
+                className="price-select" 
+                value={selectedPriceRange} 
+                onChange={(e) => setSelectedPriceRange(e.target.value)}
+              >
+                <option value="all">💎 Tất cả mức giá</option>
+                <option value="under500">Dưới 500.000 đ</option>
+                <option value="500to700">500.000 đ - 700.000 đ</option>
+                <option value="above700">Trên 700.000 đ</option>
+              </select>
+            </div>
+          </div>
+
+          {/* 6. LƯỚI SẢN PHẨM HOA */}
+          {filteredFlowers.length === 0 ? (
+            <div style={{ textAlign: 'center', padding: '70px 0', background: 'white', borderRadius: '28px', border: '1.5px dashed var(--rose-200)', margin: '20px 0 60px' }}>
+              <div style={{ fontSize: '48px', marginBottom: '14px' }}>🌸</div>
+              <h3 style={{ fontSize: '18px', color: '#1e293b', marginBottom: '8px' }}>Chưa tìm thấy mẫu hoa phù hợp</h3>
+              <p style={{ color: '#64748b', fontSize: '14px', marginBottom: '18px' }}>Bạn có thể thử tìm kiếm từ khóa khác hoặc bấm nút dưới để xem toàn bộ kho hoa tươi.</p>
+              <button className="hero-btn-secondary" onClick={() => { setSearchTerm(''); setSelectedOccasion('Tất cả'); setSelectedPriceRange('all'); }}>
+                Xem tất cả 50 mẫu hoa tươi
+              </button>
+            </div>
+          ) : (
+            <div className="products-grid">
+              {filteredFlowers.map(f => (
+                <div 
+                  key={f.id} 
+                  className="product-card"
+                  onClick={() => { setSelectedFlowerDetail(f); setDetailQty(1); }}
+                  title="Bấm để xem thông tin chi tiết hoa trước khi mua"
+                >
+                  <div className="product-img-wrapper">
+                    <img src={f.image_url} alt={f.name} className="product-img" />
+                    <div className="product-fresh-tag">
+                      <span>🌿</span> Đà Lạt Fresh
+                    </div>
+                    <div className="product-view-hint">
+                      <span>👁️ Xem chi tiết hoa</span>
+                    </div>
+                  </div>
+                  <div className="product-info">
+                    <div style={{ display: 'flex', gap: '6px', alignItems: 'center', marginBottom: '6px', flexWrap: 'wrap' }}>
+                      <span className="product-tag">{f.occasion}</span>
+                      {f.color_tone && (
+                        <span className="product-color-badge">🎨 {f.color_tone}</span>
+                      )}
+                    </div>
+                    <h3 className="product-title">{f.name}</h3>
+                    <p className="product-meaning">"{f.meaning}"</p>
+                    <div className="product-footer">
+                      <div className="product-price">{f.price.toLocaleString('vi-VN')} đ</div>
+                      <div style={{ display: 'flex', gap: '6px' }}>
+                        <button 
+                          className="btn-quick-view"
+                          onClick={(e) => { e.stopPropagation(); setSelectedFlowerDetail(f); setDetailQty(1); }}
+                          title="Xem thông tin chi tiết hoa trước khi mua"
+                        >
+                          👁️ Chi tiết
+                        </button>
+                        <button 
+                          className="add-cart-btn" 
+                          onClick={(e) => { e.stopPropagation(); addToCart(f); }}
+                          title="Thêm vào giỏ hàng"
+                        >
+                          <ShoppingBag size={14} />
+                          <span>+ Thêm</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </main>
+      ) : viewMode === "myOrders" ? (
+        /* CUSTOMER MY ORDERS VIEW */
+        <main className="container" style={{ padding: '40px 20px 80px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '12px' }}>
+            <div>
+              <h1 style={{ fontSize: '30px', color: '#7c1f36', fontFamily: "'Playfair Display', serif" }}>
+                Đơn Hàng Của Tôi
+              </h1>
+              <p style={{ color: '#64748b' }}>
+                Xin chào <strong>{authUser?.full_name}</strong> — theo dõi toàn bộ đơn hoa bạn đã đặt tại Smart Flower
+              </p>
+            </div>
+            <div style={{ display: 'flex', gap: '10px' }}>
+              <button className="hero-btn-outline" onClick={() => setViewMode("shop")}>
+                <Store size={16} />
+                <span>Tiếp tục chọn hoa</span>
+              </button>
+              <button className="hero-btn-primary" onClick={fetchMyOrders}>
+                <RefreshCw size={15} />
+                <span>Làm mới</span>
+              </button>
+            </div>
+          </div>
+
+          {isLoadingMyOrders ? (
+            <div style={{ textAlign: 'center', padding: '60px 0', background: 'white', borderRadius: '24px' }}>
+              <p style={{ color: '#64748b' }}>Đang tải lịch sử đơn hàng của bạn...</p>
+            </div>
+          ) : myOrders.length === 0 ? (
+            <div style={{ textAlign: 'center', padding: '60px 20px', background: 'white', borderRadius: '24px', border: '1px dashed #e2e8f0' }}>
+              <Package size={46} color="#c99b53" style={{ margin: '0 auto 12px' }} />
+              <p style={{ color: '#475569', fontSize: '16px', fontWeight: '600', marginBottom: '6px' }}>
+                Bạn chưa có đơn đặt hoa nào
+              </p>
+              <p style={{ color: '#94a3b8', fontSize: '13.5px', marginBottom: '18px' }}>
+                Hãy khám phá bộ sưu tập hoa tươi Đà Lạt và gửi tặng người thương ngay hôm nay.
+              </p>
+              <button className="hero-btn-primary" onClick={() => setViewMode("shop")}>
+                Khám phá bộ sưu tập hoa
+              </button>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              {myOrders.map(order => (
+                <div key={order.id} style={{ background: 'white', padding: '22px 24px', borderRadius: '20px', boxShadow: '0 2px 12px rgba(0,0,0,0.04)', border: '1px solid rgba(201, 155, 83, 0.25)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #f1f5f9', paddingBottom: '12px', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
+                    <div>
+                      <span style={{ fontSize: '17px', fontWeight: '800', color: '#8f233d', marginRight: '12px' }}>
+                        {order.order_code}
+                      </span>
+                      <span style={{ fontSize: '13px', color: '#64748b' }}>
+                        {order.created_at ? new Date(order.created_at).toLocaleString('vi-VN') : ''}
+                      </span>
+                    </div>
+                    <span style={{
+                      padding: '5px 14px',
+                      borderRadius: '9999px',
+                      fontSize: '12.5px',
+                      fontWeight: '700',
+                      background: order.status === 'Đã hoàn thành' ? '#dcfce7' : (order.status === 'Đang giao hoa' ? '#fef9c3' : '#fdf2f4'),
+                      color: order.status === 'Đã hoàn thành' ? '#166534' : (order.status === 'Đang giao hoa' ? '#854d0e' : '#8f233d')
+                    }}>
+                      {order.status}
+                    </span>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px' }}>
+                    <div>
+                      <div style={{ fontSize: '12px', color: '#64748b', marginBottom: '4px' }}>Người nhận & Địa chỉ:</div>
+                      <div style={{ fontWeight: '700', color: '#1e293b' }}>{order.customer_name} • {order.customer_phone}</div>
+                      <div style={{ fontSize: '13.5px', color: '#475569', marginTop: '2px' }}>{order.delivery_address}</div>
+                    </div>
+                    <div>
+                      <div style={{ fontSize: '12px', color: '#64748b', marginBottom: '4px' }}>Lời chúc in thiệp:</div>
+                      <div style={{ fontSize: '13.5px', fontStyle: 'italic', color: '#8f233d' }}>
+                        "{order.card_message || 'Không có lời chúc'}"
+                      </div>
+                    </div>
+                    <div>
+                      <div style={{ fontSize: '12px', color: '#64748b', marginBottom: '4px' }}>Sản phẩm đã đặt:</div>
+                      {order.items && order.items.map((it, i) => (
+                        <div key={i} style={{ fontSize: '13.5px', color: '#334155' }}>
+                          • {it.flower_name || it.name} × <strong>{it.quantity}</strong> ({it.price.toLocaleString('vi-VN')} đ)
+                        </div>
+                      ))}
+                      <div style={{ marginTop: '6px', fontSize: '16px', fontWeight: '800', color: '#8f233d' }}>
+                        Tổng tiền: {order.total_amount.toLocaleString('vi-VN')} đ
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </main>
+      ) : (
+        /* ADMIN VIEW (CHỈ QUẢN TRỊ VIÊN ĐÃ ĐĂNG NHẬP) */
+        <main className="container" style={{ padding: '40px 20px 80px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '22px', flexWrap: 'wrap', gap: '12px' }}>
+            <div>
+              <div style={{ fontSize: '11.5px', fontWeight: '800', letterSpacing: '1.8px', color: '#b5863d', textTransform: 'uppercase', marginBottom: '4px' }}>
+                Khu vực Quản trị viên • {authUser?.email}
+              </div>
+              <h1 style={{ fontSize: '30px', color: '#7c1f36', fontFamily: "'Playfair Display', serif" }}>
+                Bảng Quản Trị Đơn Hàng
+              </h1>
+              <p style={{ color: '#64748b' }}>Theo dõi doanh thu và cập nhật tiến độ giao hoa cho khách hàng</p>
+            </div>
+            <div style={{ display: 'flex', gap: '10px' }}>
+              <button className="hero-btn-outline" onClick={() => setViewMode("shop")}>
+                <Store size={16} />
+                <span>Xem Cửa Hàng</span>
+              </button>
+              <button className="hero-btn-primary" onClick={fetchAdminOrders}>
+                <RefreshCw size={15} />
+                <span>Làm mới danh sách</span>
+              </button>
+            </div>
+          </div>
+
+          {/* 3 THẺ THỐNG KÊ TỔNG QUAN CHO QUẢN TRỊ VIÊN */}
+          <div className="admin-stats-grid">
+            <div className="admin-stat-card">
+              <div className="admin-stat-label">Tổng số đơn hàng</div>
+              <div className="admin-stat-value">{adminOrders.length}</div>
+            </div>
+            <div className="admin-stat-card">
+              <div className="admin-stat-label">Tổng doanh thu</div>
+              <div className="admin-stat-value" style={{ color: '#8f233d' }}>
+                {adminOrders.reduce((s, o) => s + (o.total_amount || 0), 0).toLocaleString('vi-VN')} đ
+              </div>
+            </div>
+            <div className="admin-stat-card">
+              <div className="admin-stat-label">Đơn chờ xác nhận</div>
+              <div className="admin-stat-value" style={{ color: '#b5863d' }}>
+                {adminOrders.filter(o => o.status === 'Chờ xác nhận').length}
+              </div>
+            </div>
+          </div>
+
+          {adminOrders.length === 0 ? (
+            <div style={{ textAlign: 'center', padding: '60px 0', background: 'white', borderRadius: '24px', border: '1px dashed #e2e8f0' }}>
+              <Clock size={48} color="#94a3b8" style={{ margin: '0 auto 12px' }} />
+              <p style={{ color: '#64748b', fontSize: '16px' }}>Chưa có đơn hàng nào được đặt</p>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              {adminOrders.map(order => (
+                <div key={order.id} style={{ background: 'white', padding: '24px', borderRadius: '20px', boxShadow: '0 2px 12px rgba(0,0,0,0.04)', border: '1px solid #f1f5f9' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #f1f5f9', paddingBottom: '14px', marginBottom: '14px' }}>
+                    <div>
+                      <span style={{ fontSize: '18px', fontWeight: 'bold', color: '#be123c', marginRight: '12px' }}>
+                        {order.order_code}
+                      </span>
+                      <span style={{ fontSize: '13px', color: '#64748b' }}>
+                        {new Date(order.created_at).toLocaleString('vi-VN')}
+                      </span>
+                    </div>
+                    <div>
+                      <span style={{ 
+                        padding: '4px 14px', 
+                        borderRadius: '9999px', 
+                        fontSize: '13px', 
+                        fontWeight: 'bold',
+                        background: order.status === 'Đã hoàn thành' ? '#dcfce7' : (order.status === 'Đang giao hoa' ? '#fef9c3' : '#f1f5f9'),
+                        color: order.status === 'Đã hoàn thành' ? '#166534' : (order.status === 'Đang giao hoa' ? '#854d0e' : '#475569')
+                      }}>
+                        {order.status}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px', marginBottom: '16px' }}>
+                    <div>
+                      <h4 style={{ fontSize: '13px', color: '#64748b', marginBottom: '4px' }}>Khách hàng & Nhận hoa:</h4>
+                      <p style={{ fontWeight: '700' }}>{order.customer_name} - {order.customer_phone}</p>
+                      <p style={{ fontSize: '13.5px', color: '#475569' }}>📍 {order.delivery_address}</p>
+                    </div>
+
+                    <div>
+                      <h4 style={{ fontSize: '13px', color: '#64748b', marginBottom: '4px' }}>Lời chúc in thiệp:</h4>
+                      <p style={{ fontSize: '13.5px', fontStyle: 'italic', background: '#fff1f5', padding: '8px 12px', borderRadius: '10px', color: '#be123c' }}>
+                        "{order.card_message || 'Không có lời chúc'}"
+                      </p>
+                    </div>
+
+                    <div>
+                      <h4 style={{ fontSize: '13px', color: '#64748b', marginBottom: '4px' }}>Chi tiết hoa đã đặt:</h4>
+                      {order.items && order.items.map((it, i) => (
+                        <p key={i} style={{ fontSize: '13.5px' }}>
+                          • {it.flower_name} x <strong>{it.quantity}</strong> ({it.price.toLocaleString('vi-VN')} đ)
+                        </p>
+                      ))}
+                      <p style={{ marginTop: '6px', fontSize: '16px', fontWeight: '800', color: '#be123c' }}>
+                        Tổng cộng: {order.total_amount.toLocaleString('vi-VN')} đ
+                      </p>
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', gap: '8px', borderTop: '1px dashed #f1f5f9', paddingTop: '14px', alignItems: 'center' }}>
+                    <span style={{ fontSize: '13px', fontWeight: '700', color: '#64748b' }}>Cập nhật tiến độ:</span>
+                    <button 
+                      style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', background: 'white', cursor: 'pointer', fontSize: '12px' }}
+                      onClick={() => handleUpdateStatus(order.id, 'Chờ xác nhận')}
+                    >
+                      Chờ xác nhận
+                    </button>
+                    <button 
+                      style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #fef08a', background: '#fefce8', color: '#854d0e', cursor: 'pointer', fontSize: '12px', fontWeight: 'bold' }}
+                      onClick={() => handleUpdateStatus(order.id, 'Đang giao hoa')}
+                    >
+                      🚚 Đang giao hoa
+                    </button>
+                    <button 
+                      style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #bbf7d0', background: '#f0fdf4', color: '#166534', cursor: 'pointer', fontSize: '12px', fontWeight: 'bold' }}
+                      onClick={() => handleUpdateStatus(order.id, 'Đã hoàn thành')}
+                    >
+                      ✅ Đã hoàn thành
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </main>
+      )}
+
+      {/* 7. NÚT NỔI CHAT FLORIST AI GÓC DƯỚI BÊN PHẢI (GỌN GÀNG, KHÔNG CHE SẢN PHẨM) */}
+      {!isChatOpen && (
+        <button
+          className="floating-ai-chat-fab"
+          onClick={() => setIsChatOpen(true)}
+          title="Trò chuyện cùng Florist AI"
+          aria-label="Mở chat Florist AI"
+        >
+          <MessageCircle size={20} />
+          <span>Florist AI</span>
+        </button>
+      )}
+
+      {/* 8. MODAL BẢNG TIỆN ÍCH THÔNG MINH (SMART FLORAL HUB) */}
+      {isToolsOpen && (
+        <div className="utility-modal-overlay" onClick={() => setIsToolsOpen(false)}>
+          <div className="utility-modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="utility-header">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <div style={{ width: '42px', height: '42px', borderRadius: '12px', background: '#ecfdf5', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '22px' }}>
+                  🌿
+                </div>
+                <div>
+                  <h3 style={{ fontSize: '20px', color: '#1e293b', fontWeight: '800' }}>Bảng Tiện Ích Thông Minh</h3>
+                  <p style={{ fontSize: '13px', color: '#059669', fontWeight: '700' }}>Khám phá các tính năng AI độc đáo cùng Smart Flower</p>
+                </div>
+              </div>
+              <X size={22} style={{ cursor: 'pointer', color: '#64748b' }} onClick={() => setIsToolsOpen(false)} />
+            </div>
+
+            {/* TAB NAVIGATION */}
+            <div className="utility-tabs">
+              <button 
+                className={`utility-tab-btn ${activeToolTab === 'scanner' ? 'active' : ''}`}
+                onClick={() => setActiveToolTab('scanner')}
+              >
+                📷 AI Nhận Diện Hoa
+              </button>
+              <button 
+                className={`utility-tab-btn ${activeToolTab === 'cardWriter' ? 'active' : ''}`}
+                onClick={() => setActiveToolTab('cardWriter')}
+              >
+                💌 Soạn Thiệp AI
+              </button>
+              <button 
+                className={`utility-tab-btn ${activeToolTab === 'zodiac' ? 'active' : ''}`}
+                onClick={() => setActiveToolTab('zodiac')}
+              >
+                🔮 Hoa Theo Cung Hoàng Đạo
+              </button>
+              <button 
+                className={`utility-tab-btn ${activeToolTab === 'orderTracker' ? 'active' : ''}`}
+                onClick={() => setActiveToolTab('orderTracker')}
+              >
+                🔍 Tra Cứu Đơn Hàng
+              </button>
+            </div>
+
+            {/* TAB 1: NHẬN DIỆN HOA QUA ẢNH */}
+            {activeToolTab === 'scanner' && (
+              <div className="utility-content">
+                <input 
+                  type="file" 
+                  ref={scannerInputRef} 
+                  accept="image/*" 
+                  style={{ display: 'none' }}
+                  onChange={(e) => {
+                    const f = e.target.files && e.target.files[0];
+                    if (f) {
+                      const r = new FileReader();
+                      r.onloadend = () => setScanImage(r.result);
+                      r.readAsDataURL(f);
+                    }
+                  }} 
+                />
+
+                {!scanImage ? (
+                  <div className="upload-dropzone" onClick={() => scannerInputRef.current && scannerInputRef.current.click()}>
+                    <Camera size={46} color="#059669" style={{ margin: '0 auto 12px' }} />
+                    <h4 style={{ fontSize: '16.5px', color: '#065f46', marginBottom: '6px', fontWeight: '800' }}>
+                      Bấm vào đây để tải ảnh bông hoa cần nhận diện
+                    </h4>
+                    <p style={{ fontSize: '13px', color: '#64748b' }}>Hỗ trợ ảnh chụp từ điện thoại hoặc ảnh tải trên mạng (JPG, PNG)</p>
+                  </div>
+                ) : (
+                  <div>
+                    <div style={{ display: 'flex', gap: '16px', alignItems: 'center', background: '#f8fafc', padding: '14px', borderRadius: '18px', marginBottom: '18px', border: '1px solid #e2e8f0' }}>
+                      <img src={scanImage} alt="Flower" style={{ width: '84px', height: '84px', objectFit: 'cover', borderRadius: '14px' }} />
+                      <div style={{ flex: 1 }}>
+                        <h4 style={{ fontSize: '14.5px', fontWeight: '800', color: '#1e293b' }}>Ảnh hoa đã sẵn sàng!</h4>
+                        <p style={{ fontSize: '12.5px', color: '#64748b' }}>AI sẽ phân tích tên loài hoa, ý nghĩa và tìm sản phẩm tại shop.</p>
+                      </div>
+                      <button 
+                        style={{ background: '#fee2e2', border: 'none', color: '#ef4444', padding: '8px 14px', borderRadius: '10px', cursor: 'pointer', fontSize: '12px', fontWeight: '700' }}
+                        onClick={() => { setScanImage(null); setScanResult(""); }}
+                      >
+                        Đổi ảnh khác
+                      </button>
+                    </div>
+
+                    <button 
+                      className="hero-btn-primary" 
+                      style={{ width: '100%', justifyContent: 'center' }}
+                      onClick={handleScanFlower}
+                      disabled={isScanning}
+                    >
+                      {isScanning ? <RefreshCw className="spin" size={18} /> : <Sparkles size={18} />}
+                      <span>{isScanning ? "Đang phân tích hình ảnh hoa..." : "Bắt đầu nhận diện hoa bằng AI"}</span>
+                    </button>
+
+                    {scanResult && (
+                      <div style={{ marginTop: '20px', background: '#ecfdf5', border: '1.5px solid #a7f3d0', padding: '18px', borderRadius: '18px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#065f46', fontWeight: '800', marginBottom: '8px' }}>
+                          <CheckCircle2 size={18} color="#059669" /> Kết Quả Phân Tích Loài Hoa:
+                        </div>
+                        <div style={{ fontSize: '14px', color: '#1e293b', whiteSpace: 'pre-wrap', lineHeight: '1.65' }}>
+                          {renderFormattedText(scanResult)}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* TAB 2: SOẠN THIỆP AI */}
+            {activeToolTab === 'cardWriter' && (
+              <div className="utility-content">
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', marginBottom: '16px' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '13px', fontWeight: '700', marginBottom: '6px', color: '#334155' }}>Dịp tặng:</label>
+                    <select 
+                      value={cardOccasion} 
+                      onChange={(e) => setCardOccasion(e.target.value)}
+                      style={{ width: '100%', padding: '11px 14px', borderRadius: '12px', border: '1.5px solid #e2e8f0', outline: 'none' }}
+                    >
+                      <option value="Sinh nhật">🎂 Sinh nhật</option>
+                      <option value="Tình yêu / Kỷ niệm">💖 Tình yêu / Kỷ niệm</option>
+                      <option value="Khai trương hồng phát">🎉 Khai trương</option>
+                      <option value="Tốt nghiệp rực rỡ">🎓 Tốt nghiệp</option>
+                      <option value="Lời xin lỗi chân thành">🕊️ Xin lỗi / Làm lành</option>
+                      <option value="Tri ân Cha Mẹ / Thầy Cô">🌸 Tri ân Cha Mẹ</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '13px', fontWeight: '700', marginBottom: '6px', color: '#334155' }}>Người nhận:</label>
+                    <input 
+                      type="text" 
+                      placeholder="Ví dụ: Em bé iu, Mẹ, Bạn thân..."
+                      value={cardRecipient}
+                      onChange={(e) => setCardRecipient(e.target.value)}
+                      style={{ width: '100%', padding: '11px 14px', borderRadius: '12px', border: '1.5px solid #e2e8f0', outline: 'none' }}
+                    />
+                  </div>
+                </div>
+
+                <div style={{ marginBottom: '18px' }}>
+                  <label style={{ display: 'block', fontSize: '13px', fontWeight: '700', marginBottom: '6px', color: '#334155' }}>Phong cách cảm xúc:</label>
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    {["Ngọt ngào, lãng mạn", "Hài hước, dễ thương", "Trang trọng, sâu sắc"].map(tone => (
+                      <button
+                        key={tone}
+                        type="button"
+                        onClick={() => setCardTone(tone)}
+                        style={{
+                          padding: '7px 16px',
+                          borderRadius: '9999px',
+                          border: cardTone === tone ? '1.5px solid #be123c' : '1px solid #e2e8f0',
+                          background: cardTone === tone ? '#fff1f5' : 'white',
+                          color: cardTone === tone ? '#be123c' : '#64748b',
+                          fontSize: '12.5px',
+                          fontWeight: '700',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        {tone}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <button 
+                  className="hero-btn-primary" 
+                  style={{ width: '100%', justifyContent: 'center' }}
+                  onClick={handleGenerateCard}
+                  disabled={isGeneratingCard}
+                >
+                  <Sparkles size={18} />
+                  <span>{isGeneratingCard ? "AI đang chắp bút sáng tác..." : "✨ Soạn Lời Chúc Cảm Xúc Ngay"}</span>
+                </button>
+
+                {generatedCard && (
+                  <div style={{ marginTop: '20px', background: '#fff1f5', border: '1.5px solid #fecdd3', padding: '18px', borderRadius: '18px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                      <span style={{ fontSize: '13px', fontWeight: '800', color: '#be123c' }}>💌 Lời chúc gợi ý cho bạn:</span>
+                      <button 
+                        style={{ background: 'white', border: '1px solid #fecdd3', color: '#be123c', padding: '5px 12px', borderRadius: '8px', cursor: 'pointer', fontSize: '11.5px', display: 'flex', alignItems: 'center', gap: '4px', fontWeight: 'bold' }}
+                        onClick={() => {
+                          navigator.clipboard.writeText(generatedCard);
+                          alert("Đã sao chép lời chúc vào khay nhớ tạm!");
+                        }}
+                      >
+                        <Copy size={13} /> Sao chép
+                      </button>
+                    </div>
+                    <div style={{ fontSize: '14px', color: '#1e293b', whiteSpace: 'pre-wrap', lineHeight: '1.65' }}>
+                      {renderFormattedText(generatedCard)}
+                    </div>
+                    <button 
+                      style={{ marginTop: '14px', background: '#be123c', color: 'white', border: 'none', padding: '9px 18px', borderRadius: '10px', cursor: 'pointer', fontSize: '12.5px', fontWeight: 'bold' }}
+                      onClick={() => {
+                        setCardMessage(generatedCard);
+                        alert("Đã áp dụng lời chúc này vào Đơn Đặt Hàng của bạn! 🌸");
+                        setIsToolsOpen(false);
+                        setIsCartOpen(true);
+                      }}
+                    >
+                      💌 Dán lời chúc này vào Đơn Hàng
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* TAB 3: CUNG HOÀNG ĐẠO */}
+            {activeToolTab === 'zodiac' && (
+              <div className="utility-content">
+                <p style={{ fontSize: '13px', color: '#64748b', marginBottom: '14px' }}>
+                  Chọn cung hoàng đạo của bạn hoặc người thương để xem loài hoa hộ mệnh và may mắn:
+                </p>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))', gap: '8px', marginBottom: '20px' }}>
+                  {ZODIAC_DATA.map(z => (
+                    <button
+                      key={z.sign}
+                      onClick={() => setSelectedZodiac(z)}
+                      style={{
+                        padding: '10px 8px',
+                        borderRadius: '12px',
+                        border: selectedZodiac.sign === z.sign ? '2px solid #059669' : '1px solid #e2e8f0',
+                        background: selectedZodiac.sign === z.sign ? '#ecfdf5' : 'white',
+                        color: selectedZodiac.sign === z.sign ? '#065f46' : '#334155',
+                        textAlign: 'center',
+                        cursor: 'pointer',
+                        transition: 'all 0.2s'
+                      }}
+                    >
+                      <div style={{ fontWeight: '700', fontSize: '13px' }}>{z.sign}</div>
+                      <div style={{ fontSize: '11px', color: '#94a3b8' }}>{z.date}</div>
+                    </button>
+                  ))}
+                </div>
+
+                {selectedZodiac && (
+                  <div style={{ background: 'linear-gradient(135deg, #ecfdf5 0%, #fff1f5 100%)', border: '1.5px solid #a7f3d0', padding: '20px', borderRadius: '20px' }}>
+                    <h4 style={{ fontSize: '18px', color: '#065f46', marginBottom: '6px', fontWeight: '800' }}>
+                      🌟 Cung {selectedZodiac.sign} ({selectedZodiac.date})
+                    </h4>
+                    <p style={{ fontSize: '14px', marginBottom: '8px' }}>
+                      🌺 <strong>Hoa hộ mệnh may mắn:</strong> <span style={{ color: '#be123c', fontWeight: 'bold' }}>{selectedZodiac.flower}</span>
+                    </p>
+                    <p style={{ fontSize: '13px', color: '#475569', fontStyle: 'italic', marginBottom: '14px' }}>
+                      "{selectedZodiac.meaning}"
+                    </p>
+                    {flowers.find(f => f.id === selectedZodiac.flowerId) && (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', background: 'white', padding: '12px 16px', borderRadius: '16px', border: '1px solid #fecdd3' }}>
+                        <img 
+                          src={flowers.find(f => f.id === selectedZodiac.flowerId).image_url} 
+                          alt="Flower" 
+                          style={{ width: '52px', height: '52px', objectFit: 'cover', borderRadius: '10px' }} 
+                        />
+                        <div style={{ flex: 1 }}>
+                          <div style={{ fontSize: '13.5px', fontWeight: '700' }}>{flowers.find(f => f.id === selectedZodiac.flowerId).name}</div>
+                          <div style={{ fontSize: '12.5px', color: '#be123c', fontWeight: '800' }}>{flowers.find(f => f.id === selectedZodiac.flowerId).price.toLocaleString('vi-VN')} đ</div>
+                        </div>
+                        <button 
+                          className="chat-flower-btn"
+                          onClick={() => {
+                            addToCart(flowers.find(f => f.id === selectedZodiac.flowerId));
+                            alert("Đã thêm bó hoa hộ mệnh vào giỏ hàng! 🌸");
+                          }}
+                        >
+                          + Thêm giỏ
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* TAB 4: TRA CỨU ĐƠN HÀNG TRỰC TIẾP */}
+            {activeToolTab === 'orderTracker' && (
+              <div className="utility-content">
+                <div style={{ display: 'flex', gap: '10px', marginBottom: '18px' }}>
+                  <input 
+                    type="text" 
+                    placeholder="Nhập mã đơn hàng (ví dụ: DH-1001)..."
+                    value={trackerCode}
+                    onChange={(e) => setTrackerCode(e.target.value)}
+                    style={{ flex: 1, padding: '12px 18px', borderRadius: '9999px', border: '1.5px solid #e2e8f0', outline: 'none', fontSize: '14px' }}
+                    onKeyDown={(e) => e.key === 'Enter' && handleTrackOrder()}
+                  />
+                  <button className="hero-btn-primary" onClick={handleTrackOrder} disabled={isTrackingOrder}>
+                    <Search size={16} />
+                    <span>Tra cứu</span>
+                  </button>
+                </div>
+
+                {trackerResult && (
+                  trackerResult.notFound ? (
+                    <div style={{ textAlign: 'center', padding: '30px', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '18px', color: '#991b1b' }}>
+                      Không tìm thấy đơn hàng có mã <strong>{trackerResult.code}</strong>. Bạn vui lòng kiểm tra lại mã nhé!
+                    </div>
+                  ) : (
+                    <div style={{ background: '#f0fdf4', border: '1.5px solid #bbf7d0', padding: '22px', borderRadius: '20px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+                        <span style={{ fontSize: '18px', fontWeight: 'bold', color: '#be123c' }}>{trackerResult.order_code}</span>
+                        <span style={{ background: '#059669', color: 'white', padding: '4px 14px', borderRadius: '9999px', fontSize: '12.5px', fontWeight: 'bold' }}>
+                          {trackerResult.status}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: '14px', lineHeight: '1.8', color: '#1e293b' }}>
+                        <div>👤 <strong>Người nhận:</strong> {trackerResult.customer_name} ({trackerResult.customer_phone})</div>
+                        <div>📍 <strong>Địa chỉ giao:</strong> {trackerResult.delivery_address}</div>
+                        <div>💌 <strong>Thiệp:</strong> "{trackerResult.card_message || 'Không có lời chúc'}"</div>
+                        <div style={{ marginTop: '10px', fontWeight: '800', color: '#059669', fontSize: '16.5px' }}>
+                          Tổng thanh toán: {trackerResult.total_amount.toLocaleString('vi-VN')} đ
+                        </div>
+                      </div>
+                    </div>
+                  )
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* 9. CHATBOT WINDOW (TỐC ĐỘ SIÊU NHANH & SẠCH ĐẸP TUYỆT ĐỐI) */}
+      {isChatOpen && (
+        <div className="chat-window">
+          <div className="chat-header">
+            <div>
+              <h3>Florist AI Assistant 🌸</h3>
+              <div className="chat-status">
+                <span className="status-dot"></span>
+                <span>Trực tuyến tư vấn siêu tốc 24/7</span>
+              </div>
+            </div>
+            <X size={20} style={{ cursor: 'pointer' }} onClick={() => setIsChatOpen(false)} />
+          </div>
+
+          <div className="chat-messages">
+            {messages.map((m, idx) => {
+              if (m.sender === "user") {
+                return (
+                  <div key={idx} className="message user">
+                    {m.image && (
+                      <img 
+                        src={m.image} 
+                        alt="Ảnh hoa bạn gửi" 
+                        style={{ maxWidth: '100%', maxHeight: '160px', borderRadius: '12px', marginBottom: '8px', display: 'block', objectFit: 'cover' }} 
+                      />
+                    )}
+                    <div>{m.text}</div>
+                  </div>
+                );
+              }
+
+              // Xử lý bóc tách thẻ gợi ý hoa [SUGGESTED_FLOWERS: id1, id2]
+              const tagMatch = m.text.match(/\[SUGGESTED_FLOWERS:\s*([\d,\s]+)\]/);
+              const cleanText = tagMatch ? m.text.replace(tagMatch[0], "").trim() : m.text;
+              const suggestedIds = tagMatch
+                ? tagMatch[1].split(",").map(id => parseInt(id.trim())).filter(id => !isNaN(id))
+                : [];
+              const suggestedFlowers = suggestedIds
+                .map(id => flowers.find(f => f.id === id))
+                .filter(Boolean);
+
+              return (
+                <div key={idx} className="message bot">
+                  <div>{renderFormattedText(cleanText)}</div>
+                  
+                  {suggestedFlowers.length > 0 && (
+                    <div className="chat-suggestion-box">
+                      <div style={{ fontSize: '11.5px', fontWeight: '800', color: '#be123c', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                        <Sparkles size={14} /> GỢI Ý HOA DÀNH CHO BẠN:
+                      </div>
+                      {suggestedFlowers.map(f => (
+                        <div key={f.id} className="chat-flower-card">
+                          <img src={f.image_url} alt={f.name} className="chat-flower-img" />
+                          <div className="chat-flower-info">
+                            <div className="chat-flower-name" title={f.name}>{f.name}</div>
+                            <div className="chat-flower-price">{f.price.toLocaleString('vi-VN')} đ</div>
+                          </div>
+                          <button 
+                            className="chat-flower-btn"
+                            onClick={() => addToCart(f)}
+                          >
+                            <ShoppingBag size={12} />
+                            <span>+ Thêm</span>
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Nút gợi ý câu hỏi mẫu ở tin nhắn chào đầu tiên */}
+                  {idx === 0 && (
+                    <div className="quick-prompts">
+                      <button className="prompt-chip" onClick={() => handleSendMessage("Tư vấn hoa sinh nhật bạn gái tầm 500k")}>
+                        🎂 Sinh nhật bạn gái ~500k
+                      </button>
+                      <button className="prompt-chip" onClick={() => handleSendMessage("Gợi ý kệ hoa khai trương tài lộc")}>
+                        🎉 Hoa khai trương
+                      </button>
+                      <button className="prompt-chip" onClick={() => handleSendMessage("Tư vấn hoa tốt nghiệp tặng bạn thân")}>
+                        🎓 Hoa tốt nghiệp
+                      </button>
+                      <button className="prompt-chip" onClick={() => chatFileRef.current && chatFileRef.current.click()}>
+                        📷 Nhận diện hoa bằng ảnh
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+            {isLoading && (
+              <div className="message bot" style={{ fontStyle: 'italic', color: '#059669', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span className="spin">🌸</span> Florist AI đang trả lời siêu tốc...
+              </div>
+            )}
+          </div>
+
+          {/* XEM TRƯỚC ẢNH GỬI TRONG CHAT */}
+          {chatImage && (
+            <div style={{ padding: '8px 16px', background: '#fff1f5', display: 'flex', alignItems: 'center', gap: '10px', borderTop: '1px solid #fecdd3' }}>
+              <img src={chatImage} alt="Preview" style={{ width: '40px', height: '40px', objectFit: 'cover', borderRadius: '8px', border: '1px solid #fb7185' }} />
+              <div style={{ flex: 1, fontSize: '12px', color: '#be123c', fontWeight: '600' }}>
+                Đã đính kèm ảnh hoa để nhận diện 📷
+              </div>
+              <X size={16} color="#ef4444" style={{ cursor: 'pointer' }} onClick={() => { setChatImage(null); if (chatFileRef.current) chatFileRef.current.value = ""; }} />
+            </div>
+          )}
+
+          <div className="chat-input-area">
+            <input 
+              type="file" 
+              ref={chatFileRef} 
+              accept="image/*" 
+              style={{ display: 'none' }} 
+              onChange={(e) => {
+                const f = e.target.files && e.target.files[0];
+                if (f) {
+                  const r = new FileReader();
+                  r.onloadend = () => setChatImage(r.result);
+                  r.readAsDataURL(f);
+                }
+              }} 
+            />
+            <button 
+              type="button" 
+              className="chat-cam-btn" 
+              title="Tải ảnh hoa để AI nhận diện"
+              onClick={() => chatFileRef.current && chatFileRef.current.click()}
+            >
+              <Camera size={18} />
+            </button>
+            <input 
+              type="text" 
+              className="chat-input"
+              placeholder="Hỏi AI chọn hoa hoặc tải ảnh hoa..."
+              value={inputMessage}
+              onChange={(e) => setInputMessage(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
+            />
+            <button className="chat-send-btn" onClick={() => handleSendMessage()} disabled={isLoading || (!inputMessage.trim() && !chatImage)}>
+              <Send size={18} />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* 10. CART & CHECKOUT DRAWER */}
+      {isCartOpen && (
+        <div className="modal-overlay" onClick={() => setIsCartOpen(false)}>
+          <div className="cart-drawer" onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+              <h2 style={{ fontSize: '22px', fontWeight: '800' }}>
+                {orderSuccess ? "Đặt Hàng Thành Công!" : (isCheckoutStep ? "Thông Tin Giao Hoa" : "Giỏ Hàng Của Bạn")}
+              </h2>
+              <X size={24} style={{ cursor: 'pointer' }} onClick={() => setIsCartOpen(false)} />
+            </div>
+
+            {/* MÀN HÌNH ĐẶT HÀNG THÀNH CÔNG VỚI MÃ VIETQR */}
+            {orderSuccess ? (
+              <div style={{ flex: 1, overflowY: 'auto', textAlign: 'center', padding: '10px 4px' }}>
+                <CheckCircle2 size={54} color="#10b981" style={{ margin: '0 auto 12px' }} />
+                <h3 style={{ color: '#065f46', fontSize: '18px', marginBottom: '4px', fontWeight: '800' }}>Cảm ơn bạn đã đặt hoa!</h3>
+                <p style={{ color: '#64748b', fontSize: '13px', marginBottom: '16px' }}>
+                  Mã đơn hàng: <strong style={{ color: '#be123c' }}>{orderSuccess.order_code}</strong>
+                </p>
+
+                {orderSuccess.method === "vietqr" ? (
+                  <div style={{ background: '#fff1f5', padding: '18px', borderRadius: '18px', border: '1.5px solid #fecdd3', marginBottom: '20px' }}>
+                    <p style={{ fontSize: '13px', fontWeight: 'bold', color: '#9f1239', marginBottom: '12px' }}>
+                      Quét mã VietQR tự động qua bất kỳ App Ngân Hàng nào:
+                    </p>
+                    <img 
+                      src={`https://img.vietqr.io/image/MB-0345678999-compact2.png?amount=${orderSuccess.total_amount}&addInfo=${orderSuccess.order_code}&accountName=TIEM%20HOA%20SMART%20FLOWER`} 
+                      alt="VietQR Payment"
+                      style={{ width: '220px', height: '220px', borderRadius: '14px', margin: '0 auto', display: 'block', border: '2px solid #be123c' }}
+                    />
+                    <div style={{ fontSize: '13px', color: '#475569', marginTop: '14px', textAlign: 'left', background: 'white', padding: '12px 16px', borderRadius: '12px', border: '1px solid #fecdd3' }}>
+                      <div>Ngân hàng: <strong>MBBank Quân Đội</strong></div>
+                      <div>Số tài khoản: <strong>0345678999</strong></div>
+                      <div>Nội dung CK: <strong style={{ color: '#be123c' }}>{orderSuccess.order_code}</strong></div>
+                      <div>Số tiền: <strong style={{ color: '#be123c' }}>{orderSuccess.total_amount.toLocaleString('vi-VN')} đ</strong></div>
+                    </div>
+                  </div>
+                ) : (
+                  <div style={{ background: '#f0fdf4', padding: '22px', borderRadius: '18px', border: '1.5px solid #bbf7d0', marginBottom: '20px' }}>
+                    <Banknote size={40} color="#166534" style={{ margin: '0 auto 8px' }} />
+                    <p style={{ fontSize: '14px', fontWeight: 'bold', color: '#166534' }}>Phương thức: Thanh toán khi nhận hoa (COD)</p>
+                    <p style={{ fontSize: '12.5px', color: '#475569', marginTop: '6px' }}>Florist sẽ liên hệ số điện thoại của bạn để xác nhận trước khi giao.</p>
+                  </div>
+                )}
+
+                <button 
+                  className="hero-btn-primary" 
+                  style={{ width: '100%', justifyContent: 'center' }}
+                  onClick={() => {
+                    setIsCartOpen(false);
+                    setOrderSuccess(null);
+                    setIsCheckoutStep(false);
+                  }}
+                >
+                  Hoàn tất & Quay lại cửa hàng
+                </button>
+              </div>
+            ) : isCheckoutStep ? (
+              /* FORM ĐIỀN THÔNG TIN ĐẶT HOA */
+              <form onSubmit={handlePlaceOrder} style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '14px', overflowY: 'auto', paddingRight: '4px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '6px', color: '#334155' }}>Họ và tên người đặt *</label>
+                  <input 
+                    type="text" 
+                    required 
+                    placeholder="Ví dụ: Nguyễn Văn A"
+                    value={customerName}
+                    onChange={(e) => setCustomerName(e.target.value)}
+                    style={{ width: '100%', padding: '11px 14px', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '14px', outline: 'none' }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '6px', color: '#334155' }}>Số điện thoại nhận hoa *</label>
+                  <input 
+                    type="tel" 
+                    required 
+                    placeholder="Ví dụ: 0987654321"
+                    value={customerPhone}
+                    onChange={(e) => setCustomerPhone(e.target.value)}
+                    style={{ width: '100%', padding: '11px 14px', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '14px', outline: 'none' }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '6px', color: '#334155' }}>Địa chỉ giao hoa chi tiết *</label>
+                  <input 
+                    type="text" 
+                    required 
+                    placeholder="Số nhà, tên đường, phường/xã, quận/huyện..."
+                    value={deliveryAddress}
+                    onChange={(e) => setDeliveryAddress(e.target.value)}
+                    style={{ width: '100%', padding: '11px 14px', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '14px', outline: 'none' }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '6px', color: '#334155' }}>Lời chúc in trên thiệp (Nếu có)</label>
+                  <textarea 
+                    rows={3}
+                    placeholder="Chúc em sinh nhật vui vẻ, luôn xinh đẹp và rạng rỡ như đóa hoa này..."
+                    value={cardMessage}
+                    onChange={(e) => setCardMessage(e.target.value)}
+                    style={{ width: '100%', padding: '11px 14px', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '14px', outline: 'none', resize: 'none' }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '8px', color: '#334155' }}>Phương thức thanh toán</label>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '11px 14px', border: paymentMethod === 'vietqr' ? '2px solid #be123c' : '1px solid #e2e8f0', borderRadius: '12px', background: paymentMethod === 'vietqr' ? '#fff1f5' : 'white', cursor: 'pointer' }}>
+                      <input type="radio" name="payment" value="vietqr" checked={paymentMethod === 'vietqr'} onChange={() => setPaymentMethod('vietqr')} />
+                      <QrCode size={18} color="#be123c" />
+                      <span style={{ fontSize: '13.5px', fontWeight: '700' }}>Chuyển khoản VietQR tự động (Khuyên dùng)</span>
+                    </label>
+
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '11px 14px', border: paymentMethod === 'cod' ? '2px solid #be123c' : '1px solid #e2e8f0', borderRadius: '12px', background: paymentMethod === 'cod' ? '#fff1f5' : 'white', cursor: 'pointer' }}>
+                      <input type="radio" name="payment" value="cod" checked={paymentMethod === 'cod'} onChange={() => setPaymentMethod('cod')} />
+                      <Banknote size={18} color="#059669" />
+                      <span style={{ fontSize: '13.5px', fontWeight: '700' }}>Thanh toán tiền mặt khi nhận hoa (COD)</span>
+                    </label>
+                  </div>
+                </div>
+
+                <div style={{ marginTop: 'auto', paddingTop: '16px', borderTop: '1px dashed #e2e8f0' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '17px', fontWeight: 'bold', marginBottom: '14px' }}>
+                    <span>Tổng thanh toán:</span>
+                    <span style={{ color: '#be123c' }}>{totalCartPrice.toLocaleString('vi-VN')} đ</span>
+                  </div>
+                  <div style={{ display: 'flex', gap: '10px' }}>
+                    <button type="button" style={{ flex: 1, padding: '12px', borderRadius: '12px', border: '1px solid #cbd5e1', background: 'white', cursor: 'pointer', fontWeight: 'bold' }} onClick={() => setIsCheckoutStep(false)}>
+                      Quay lại
+                    </button>
+                    <button type="submit" className="hero-btn-primary" style={{ flex: 2, justifyContent: 'center' }} disabled={isSubmittingOrder}>
+                      {isSubmittingOrder ? "Đang xử lý..." : "Xác nhận đặt hoa"}
+                    </button>
+                  </div>
+                </div>
+              </form>
+            ) : (
+              /* DANH SÁCH MÓN HOA TRONG GIỎ */
+              <>
+                <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                  {cart.length === 0 ? (
+                    <div style={{ textAlign: 'center', padding: '60px 0', color: '#94a3b8' }}>
+                      <ShoppingBag size={48} style={{ margin: '0 auto 12px', opacity: 0.5 }} />
+                      <p>Giỏ hàng của bạn đang trống</p>
+                    </div>
+                  ) : (
+                    cart.map(item => (
+                      <div key={item.id} style={{ display: 'flex', alignItems: 'center', gap: '14px', borderBottom: '1px solid #f1f5f9', paddingBottom: '14px' }}>
+                        <img src={item.image_url} alt={item.name} style={{ width: '64px', height: '64px', borderRadius: '12px', objectFit: 'cover' }} />
+                        <div style={{ flex: 1 }}>
+                          <h4 style={{ fontSize: '14.5px', fontWeight: '700' }}>{item.name}</h4>
+                          <p style={{ color: '#be123c', fontWeight: '700', fontSize: '14px' }}>
+                            {item.price.toLocaleString('vi-VN')} đ x {item.qty}
+                          </p>
+                        </div>
+                        <Trash2 size={18} color="#ef4444" style={{ cursor: 'pointer' }} onClick={() => removeFromCart(item.id)} />
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                {cart.length > 0 && (
+                  <div style={{ borderTop: '2px dashed #f1f5f9', paddingTop: '16px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '18px', fontWeight: '800', marginBottom: '16px' }}>
+                      <span>Tổng tiền:</span>
+                      <span style={{ color: '#be123c' }}>{totalCartPrice.toLocaleString('vi-VN')} đ</span>
+                    </div>
+                    <button className="hero-btn-primary" style={{ width: '100%', justifyContent: 'center' }} onClick={() => setIsCheckoutStep(true)}>
+                      <span>Tiến hành đặt hàng</span>
+                      <ArrowRight size={18} />
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* 10. MODAL XEM CHI TIẾT HOA TRƯỚC KHI MUA (THEO YÊU CẦU NGƯỜI DÙNG) */}
+      {selectedFlowerDetail && (
+        <div className="flower-modal-overlay" onClick={() => setSelectedFlowerDetail(null)}>
+          <div className="flower-modal-container" onClick={(e) => e.stopPropagation()}>
+            <button 
+              className="flower-modal-close" 
+              onClick={() => setSelectedFlowerDetail(null)}
+              title="Đóng cửa sổ"
+            >
+              ✕
+            </button>
+            <div className="flower-modal-grid">
+              {/* CỘT TRÁI: ẢNH HOA TO & THẺ CHẤT LƯỢNG */}
+              <div className="modal-img-col">
+                <div className="modal-img-wrapper">
+                  <img 
+                    src={selectedFlowerDetail.image_url} 
+                    alt={selectedFlowerDetail.name} 
+                    className="modal-flower-img" 
+                  />
+                  <div className="modal-tag-fresh">
+                    <span>🌿</span> 100% Hoa tươi Đà Lạt
+                  </div>
+                </div>
+                <div className="modal-meta-row">
+                  <span>Mã hoa: #FL-{selectedFlowerDetail.id}</span>
+                  <span style={{ color: '#059669', fontWeight: '700' }}>
+                    ● Còn {selectedFlowerDetail.stock_quantity || 12} bó hôm nay
+                  </span>
+                </div>
+              </div>
+
+              {/* CỘT PHẢI: THÔNG TIN TINH GỌN, HIỆN ĐẠI (CHỈ HIỆN THÔNG TIN CẦN THIẾT) */}
+              <div className="modal-info-col">
+                <div className="modal-header-badge">
+                  <span>🌸 {selectedFlowerDetail.occasion}</span>
+                  <span>•</span>
+                  <span>🎨 {selectedFlowerDetail.color_tone || "Đa sắc tinh tế"}</span>
+                </div>
+
+                <h2 className="modal-flower-title">{selectedFlowerDetail.name}</h2>
+
+                <div className="modal-price-box">
+                  <div className="modal-price-val">
+                    {selectedFlowerDetail.price.toLocaleString('vi-VN')} đ
+                  </div>
+                  <div className="modal-price-note">
+                    ✓ Miễn phí thiệp thiết kế & túi xách sang trọng
+                  </div>
+                </div>
+
+                {/* 1. SỐ LƯỢNG KHO CÒN BAO NHIÊU */}
+                <div className="modal-stock-badge">
+                  <span className="stock-dot"></span>
+                  <span>Tình trạng kho: <strong>Còn {selectedFlowerDetail.stock_quantity || 15} bó</strong> tươi tuyển chọn hôm nay</span>
+                </div>
+
+                {/* 2. KHÁCH MUỐN ĐẶT BAO NHIÊU (BỘ CHỌN SỐ LƯỢNG & TỔNG TIỀN TẠM TÍNH) */}
+                <div className="modal-order-quantity-box">
+                  <div className="order-qty-label-group">
+                    <span className="order-qty-title">Số lượng bạn muốn đặt:</span>
+                    <span className="order-qty-sub">Chọn số lượng bó muốn mua</span>
+                  </div>
+                  <div className="order-qty-controls-row">
+                    <div className="order-qty-picker">
+                      <button 
+                        className="order-qty-btn" 
+                        onClick={() => setDetailQty(Math.max(1, detailQty - 1))}
+                        disabled={detailQty <= 1}
+                        title="Giảm 1 bó"
+                      >
+                        −
+                      </button>
+                      <span className="order-qty-display">{detailQty}</span>
+                      <button 
+                        className="order-qty-btn" 
+                        onClick={() => setDetailQty(Math.min(selectedFlowerDetail.stock_quantity || 20, detailQty + 1))}
+                        disabled={detailQty >= (selectedFlowerDetail.stock_quantity || 20)}
+                        title="Tăng 1 bó"
+                      >
+                        +
+                      </button>
+                    </div>
+                    <div className="order-amount-preview">
+                      <span className="amount-label">Tạm tính:</span>
+                      <span className="amount-number">{(selectedFlowerDetail.price * detailQty).toLocaleString('vi-VN')} đ</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3. NÚT MUA HÀNG CHÍNH NỔI BẬT */}
+                <div className="modal-primary-actions">
+                  <button 
+                    className="modal-btn-add-main"
+                    onClick={() => {
+                      for (let i = 0; i < detailQty; i++) {
+                        addToCart(selectedFlowerDetail);
+                      }
+                      setSelectedFlowerDetail(null);
+                    }}
+                  >
+                    <ShoppingBag size={18} />
+                    <span>Thêm {detailQty > 1 ? `${detailQty} Bó` : ""} Vào Giỏ Hàng</span>
+                  </button>
+
+                  <button 
+                    className="modal-btn-buy-instant"
+                    onClick={() => {
+                      for (let i = 0; i < detailQty; i++) {
+                        addToCart(selectedFlowerDetail);
+                      }
+                      setSelectedFlowerDetail(null);
+                      setIsCartOpen(true);
+                      setIsCheckoutStep(true);
+                    }}
+                  >
+                    <span>Mua Ngay</span>
+                    <ArrowRight size={17} />
+                  </button>
+                </div>
+
+                {/* 4. CÁC THÔNG TIN CÒN LẠI CHO VÀO BUTTON ĐỂ KHÁCH CẦN XEM THÌ BẤM XEM */}
+                <div className="modal-expandable-section">
+                  <div className="modal-section-title-sub">
+                    <span>✨ Thông tin mở rộng (bấm để xem):</span>
+                  </div>
+                  <div className="modal-pill-buttons">
+                    <button 
+                      className={`modal-pill-btn ${activeDetailTab === 'meaning' ? 'active' : ''}`}
+                      onClick={() => setActiveDetailTab(activeDetailTab === 'meaning' ? null : 'meaning')}
+                    >
+                      <span>💌</span>
+                      <span>Ý Nghĩa Hoa</span>
+                      <span className="pill-arrow">{activeDetailTab === 'meaning' ? '▲' : '▼'}</span>
+                    </button>
+
+                    <button 
+                      className={`modal-pill-btn ${activeDetailTab === 'care' ? 'active' : ''}`}
+                      onClick={() => setActiveDetailTab(activeDetailTab === 'care' ? null : 'care')}
+                    >
+                      <span>🌿</span>
+                      <span>Cách Chăm Sóc</span>
+                      <span className="pill-arrow">{activeDetailTab === 'care' ? '▲' : '▼'}</span>
+                    </button>
+
+                    <button 
+                      className={`modal-pill-btn ${activeDetailTab === 'specs' ? 'active' : ''}`}
+                      onClick={() => setActiveDetailTab(activeDetailTab === 'specs' ? null : 'specs')}
+                    >
+                      <span>📋</span>
+                      <span>Hoa & Dịp Tặng</span>
+                      <span className="pill-arrow">{activeDetailTab === 'specs' ? '▲' : '▼'}</span>
+                    </button>
+                  </div>
+
+                  {/* NỘI DUNG XỔ RA KHI BẤM NÚT TƯƠNG ỨNG */}
+                  {activeDetailTab === 'meaning' && (
+                    <div className="modal-tab-content-panel animated-fade">
+                      <div className="panel-title">💌 Ý Nghĩa & Thông Điệp Cảm Xúc:</div>
+                      <p className="panel-text">"{selectedFlowerDetail.meaning}"</p>
+                      {selectedFlowerDetail.description && (
+                        <p className="panel-desc">{selectedFlowerDetail.description}</p>
+                      )}
+                    </div>
+                  )}
+
+                  {activeDetailTab === 'care' && (
+                    <div className="modal-tab-content-panel animated-fade">
+                      <div className="panel-title">🌿 Hướng Dẫn Chăm Sóc Hoa Tươi Bền Lâu:</div>
+                      <div className="panel-care-grid">
+                        {getFlowerCareTips(selectedFlowerDetail).map((tip, idx) => (
+                          <div key={idx} className="panel-care-item">
+                            <span style={{ fontSize: '16px' }}>{tip.icon}</span>
+                            <div>
+                              <strong>{tip.title}:</strong> <span>{tip.desc}</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {activeDetailTab === 'specs' && (
+                    <div className="modal-tab-content-panel animated-fade">
+                      <div className="panel-title">📋 Chi Tiết Cấu Thành & Dịp Tặng:</div>
+                      <div className="panel-specs-list">
+                        <div>🌸 <strong>Loài hoa chính:</strong> {selectedFlowerDetail.main_flowers || 'Hoa tươi tuyển chọn'}</div>
+                        <div>🎨 <strong>Tông màu:</strong> {selectedFlowerDetail.color_tone || 'Đa sắc rực rỡ'}</div>
+                        <div>🎁 <strong>Dịp phù hợp:</strong> {selectedFlowerDetail.occasion || 'Mọi dịp đặc biệt'}</div>
+                        <div>👥 <strong>Đối tượng tặng:</strong> {selectedFlowerDetail.target_audience || 'Người thương yêu'}</div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* 5. CÁC TIỆN ÍCH AI HỖ TRỢ CHO BÓ HOA NÀY */}
+                <div className="modal-ai-assist-row">
+                  <button 
+                    className="modal-ai-pill"
+                    onClick={() => {
+                      const occ = selectedFlowerDetail.occasion || "Sinh nhật";
+                      setCardOccasion(occ);
+                      setIsToolsOpen(true);
+                      setActiveToolTab("cardWriter");
+                      setSelectedFlowerDetail(null);
+                    }}
+                  >
+                    <span>💌</span>
+                    <span>Soạn thiệp AI cho bó hoa này</span>
+                  </button>
+
+                  <button 
+                    className="modal-ai-pill"
+                    onClick={() => {
+                      setIsChatOpen(true);
+                      setInputMessage(`Hãy tư vấn chi tiết hơn về bó hoa "${selectedFlowerDetail.name}" (giá ${selectedFlowerDetail.price.toLocaleString('vi-VN')} đ, tone ${selectedFlowerDetail.color_tone}) cho mình nhé!`);
+                      setSelectedFlowerDetail(null);
+                    }}
+                  >
+                    <span>💬</span>
+                    <span>Hỏi Florist AI về bó hoa</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 10b. MODAL ĐĂNG NHẬP / ĐĂNG KÝ PHÂN QUYỀN (KHÁCH HÀNG & QUẢN TRỊ VIÊN) */}
+      {isAuthModalOpen && (
+        <div className="auth-modal-overlay" onClick={() => setIsAuthModalOpen(false)}>
+          <div className="auth-modal-card" onClick={(e) => e.stopPropagation()}>
+            <button
+              className="auth-modal-close"
+              onClick={() => setIsAuthModalOpen(false)}
+              aria-label="Đóng cửa sổ đăng nhập"
+            >
+              <X size={18} />
+            </button>
+
+            <div className="auth-modal-header">
+              <div className="auth-modal-icon">
+                {authRoleTab === "admin" ? (
+                  <ShieldCheck size={24} color="#8f233d" />
+                ) : (
+                  <Flower2 size={24} color="#8f233d" />
+                )}
+              </div>
+              <h2 className="auth-modal-title">
+                {authRoleTab === "admin"
+                  ? "Đăng Nhập Quản Trị Viên"
+                  : authMode === "register"
+                    ? "Đăng Ký Khách Hàng"
+                    : "Đăng Nhập Khách Hàng"}
+              </h2>
+              <p className="auth-modal-subtitle">
+                {authRoleTab === "admin"
+                  ? "Dành riêng cho quản trị hệ thống Smart Flower quản lý đơn hàng & kho hoa"
+                  : authMode === "register"
+                    ? "Tạo tài khoản để lưu thông tin giao hoa và theo dõi lịch sử đặt hàng"
+                    : "Đăng nhập để xem lịch sử đơn hoa và tự động điền thông tin nhận hàng"}
+              </p>
+            </div>
+
+            {/* 2 TAB PHÂN CỔNG: KHÁCH HÀNG vs QUẢN TRỊ VIÊN */}
+            <div className="auth-role-switcher">
+              <button
+                type="button"
+                className={`auth-role-tab ${authRoleTab === "customer" ? "active" : ""}`}
+                onClick={() => { setAuthRoleTab("customer"); setAuthError(""); }}
+              >
+                <User size={15} />
+                <span>Khách Hàng</span>
+              </button>
+              <button
+                type="button"
+                className={`auth-role-tab ${authRoleTab === "admin" ? "active" : ""}`}
+                onClick={() => { setAuthRoleTab("admin"); setAuthMode("login"); setAuthError(""); }}
+              >
+                <ShieldCheck size={15} />
+                <span>Quản Trị Viên</span>
+              </button>
+            </div>
+
+            <form className="auth-form" onSubmit={handleAuthSubmit}>
+              {authRoleTab === "customer" && authMode === "register" && (
+                <>
+                  <div className="auth-field">
+                    <label>Họ và tên *</label>
+                    <div className="auth-input-wrap">
+                      <User size={15} className="auth-input-icon" />
+                      <input
+                        type="text"
+                        required
+                        placeholder="Ví dụ: Nguyễn Như Quỳnh"
+                        value={authFullName}
+                        onChange={(e) => setAuthFullName(e.target.value)}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="auth-field-row">
+                    <div className="auth-field">
+                      <label>Số điện thoại</label>
+                      <div className="auth-input-wrap">
+                        <Phone size={15} className="auth-input-icon" />
+                        <input
+                          type="tel"
+                          placeholder="0988 xxx xxx"
+                          value={authPhone}
+                          onChange={(e) => setAuthPhone(e.target.value)}
+                        />
+                      </div>
+                    </div>
+                    <div className="auth-field">
+                      <label>Địa chỉ nhận hoa</label>
+                      <div className="auth-input-wrap">
+                        <MapPin size={15} className="auth-input-icon" />
+                        <input
+                          type="text"
+                          placeholder="TP. Thái Nguyên"
+                          value={authAddress}
+                          onChange={(e) => setAuthAddress(e.target.value)}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </>
+              )}
+
+              <div className="auth-field">
+                <label>Email đăng nhập *</label>
+                <div className="auth-input-wrap">
+                  <Mail size={15} className="auth-input-icon" />
+                  <input
+                    type="email"
+                    required
+                    placeholder={authRoleTab === "admin" ? "admin@smartflower.vn" : "khach@smartflower.vn"}
+                    value={authEmail}
+                    onChange={(e) => setAuthEmail(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="auth-field">
+                <label>Mật khẩu *</label>
+                <div className="auth-input-wrap">
+                  <Lock size={15} className="auth-input-icon" />
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    placeholder="Nhập mật khẩu (tối thiểu 6 ký tự)"
+                    value={authPassword}
+                    onChange={(e) => setAuthPassword(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              {authError && <div className="auth-error-box">{authError}</div>}
+
+              <button type="submit" className="auth-submit-btn" disabled={isAuthLoading}>
+                {isAuthLoading
+                  ? "Đang xử lý..."
+                  : authRoleTab === "admin"
+                    ? "Đăng Nhập Quản Trị"
+                    : authMode === "register"
+                      ? "Tạo Tài Khoản Khách Hàng"
+                      : "Đăng Nhập"}
+              </button>
+            </form>
+
+            {/* CHUYỂN ĐỔI ĐĂNG NHẬP / ĐĂNG KÝ CHO KHÁCH HÀNG */}
+            {authRoleTab === "customer" && (
+              <div className="auth-switch-mode">
+                {authMode === "login" ? (
+                  <>
+                    Chưa có tài khoản?{" "}
+                    <button type="button" onClick={() => { setAuthMode("register"); setAuthError(""); }}>
+                      Đăng ký ngay
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    Đã có tài khoản?{" "}
+                    <button type="button" onClick={() => { setAuthMode("login"); setAuthError(""); }}>
+                      Đăng nhập
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+
+            {/* HỘP ĐIỀN NHANH TÀI KHOẢN MẪU (TIỆN DEMO & BẢO VỆ ĐỒ ÁN) */}
+            <div className="auth-demo-box">
+              <div className="auth-demo-title">Tài khoản trải nghiệm nhanh:</div>
+              <div className="auth-demo-actions">
+                <button type="button" className="auth-demo-pill" onClick={() => fillDemoAccount("customer")}>
+                  <User size={13} />
+                  <span>Khách mẫu (khach@smartflower.vn)</span>
+                </button>
+                <button type="button" className="auth-demo-pill admin" onClick={() => fillDemoAccount("admin")}>
+                  <ShieldCheck size={13} />
+                  <span>Admin mẫu (admin@smartflower.vn)</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 11. LUXURY FOOTER (BOUTIQUE FLORAL & GRADUATION THESIS) */}
+      <footer className="footer">
+        <div className="container">
+          <div className="footer-grid">
+            {/* CỘT 1: THƯƠNG HIỆU & ĐỒ ÁN */}
+            <div className="footer-about">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '14px' }}>
+                <span style={{ fontSize: '26px' }}>🌸</span>
+                <span style={{ fontSize: '22px', fontWeight: '800', color: 'white' }}>Smart Flower Studio</span>
+              </div>
+              <p>
+                Tiệm hoa tươi công nghệ hàng đầu, kết hợp giữa nghệ thuật cắm hoa đương đại và 
+                Trí Tuệ Nhân Tạo AI giúp cá nhân hóa từng món quà yêu thương của bạn.
+              </p>
+              <div className="thesis-box">
+                <div style={{ fontWeight: '800', color: '#fb7185', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <Award size={15} /> KHÓA LUẬN TỐT NGHIỆP CNTT
+                </div>
+                <div><strong>Sinh viên:</strong> Nguyễn Như Quỳnh - Lớp CN CNTT K22A</div>
+                <div><strong>MSSV:</strong> DTC235200893</div>
+                <div><strong>Đơn vị:</strong> Khoa CNTT, ĐH Công nghệ Thông tin & Truyền thông - ICTU</div>
+              </div>
+            </div>
+
+            {/* CỘT 2: CAM KẾT */}
+            <div className="footer-col">
+              <h4>Cam Kết Dịch Vụ</h4>
+              <ul className="footer-links">
+                <li><Check size={14} color="#10b981" /> 100% Hoa tươi Đà Lạt tuyển chọn</li>
+                <li><Check size={14} color="#10b981" /> Giao hoa hỏa tốc 60 phút</li>
+                <li><Check size={14} color="#10b981" /> Bảo hành hoa tươi 3 ngày</li>
+                <li><Check size={14} color="#10b981" /> Tặng kèm thiệp & AI viết lời chúc</li>
+                <li><Check size={14} color="#10b981" /> Chụp ảnh hoa thực tế trước khi gửi</li>
+              </ul>
+            </div>
+
+            {/* CỘT 3: CỬA HÀNG */}
+            <div className="footer-col">
+              <h4>Hệ Thống Tiệm Hoa</h4>
+              <ul className="footer-links">
+                <li><MapPin size={15} color="#fb7185" /> Cơ sở 1: Đường Z115, TP. Thái Nguyên</li>
+                <li><MapPin size={15} color="#fb7185" /> Cơ sở 2: 86 Nguyễn Trãi, Thanh Xuân, HN</li>
+                <li><Phone size={15} color="#fb7185" /> Hotline: 1900 6868 - 0988 123 456</li>
+                <li><Clock size={15} color="#fb7185" /> Giờ mở cửa: 07:00 - 22:00 hàng ngày</li>
+              </ul>
+            </div>
+
+            {/* CỘT 4: THANH TOÁN */}
+            <div className="footer-col">
+              <h4>Thanh Toán & Hỗ Trợ</h4>
+              <p style={{ fontSize: '13px', color: '#94a3b8', marginBottom: '12px' }}>
+                Hỗ trợ thanh toán nhanh chóng, bảo mật qua mã VietQR tự động hoặc COD tiền mặt khi nhận hoa.
+              </p>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <span style={{ background: 'rgba(255,255,255,0.08)', padding: '6px 12px', borderRadius: '8px', fontSize: '12px', border: '1px solid rgba(255,255,255,0.1)' }}>
+                  💳 VietQR 24/7
+                </span>
+                <span style={{ background: 'rgba(255,255,255,0.08)', padding: '6px 12px', borderRadius: '8px', fontSize: '12px', border: '1px solid rgba(255,255,255,0.1)' }}>
+                  💵 COD Tiền mặt
+                </span>
+                <span style={{ background: 'rgba(255,255,255,0.08)', padding: '6px 12px', borderRadius: '8px', fontSize: '12px', border: '1px solid rgba(255,255,255,0.1)' }}>
+                  🏦 MBBank
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="footer-bottom">
+            <div>© 2026 Smart Flower AI Studio. All rights reserved. Đồ án tốt nghiệp ICTU.</div>
+            <div style={{ display: 'flex', gap: '16px' }}>
+              <span>Chính sách bảo mật</span>
+              <span>Điều khoản dịch vụ</span>
+              <span>Hướng dẫn chăm sóc hoa</span>
+            </div>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}

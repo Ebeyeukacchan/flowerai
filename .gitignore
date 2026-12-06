@@ -1,0 +1,23 @@
+# Secret keys & environment variables (KHÔNG ĐẨY LÊN GIT)
+.env
+backend/.env
+*.env.local
+
+# Python virtual environment & cache
+venv/
+backend/venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Node / Vite frontend dependencies & build output
+node_modules/
+frontend/node_modules/
+dist/
+frontend/dist/
+*.log
+
+# Editor / OS temporary files
+.DS_Store
+Thumbs.db
+.vscode/
