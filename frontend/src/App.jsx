@@ -147,6 +147,7 @@ export default function App() {
 
   // State Scanner (Nhận diện hoa)
   const [scanImage, setScanImage] = useState(null);
+  const [scanImageName, setScanImageName] = useState("");
   const [scanResult, setScanResult] = useState("");
   const [isScanning, setIsScanning] = useState(false);
   const scannerInputRef = useRef(null);
@@ -241,6 +242,7 @@ export default function App() {
   const [inputMessage, setInputMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [chatImage, setChatImage] = useState(null);
+  const [chatImageName, setChatImageName] = useState("");
   const chatFileRef = useRef(null);
 
   // Tự động kích hoạt nhạc du dương ngay khi người dùng chạm vào web lần đầu
@@ -520,10 +522,110 @@ export default function App() {
     });
   };
 
+  // Phân tích sắc độ màu cánh hoa thực tế trên ảnh bằng Canvas (HSV)
+  const analyzeFlowerImage = (dataUrl, fileName = "") => {
+    return new Promise((resolve) => {
+      const cleanName = (fileName || "").replace(/\.[^/.]+$/, "");
+      if (!dataUrl) {
+        resolve({ filename: cleanName, dominant_color: "unknown", palette: {} });
+        return;
+      }
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const size = 64;
+          const canvas = document.createElement("canvas");
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, size, size);
+          const { data } = ctx.getImageData(0, 0, size, size);
+
+          const counts = { red: 0, pink: 0, orange: 0, yellow: 0, blue: 0, purple: 0, white: 0 };
+          let coloredTotal = 0;
+          let whiteTotal = 0;
+
+          // Tập trung vùng trung tâm (15%..85%) nơi bó hoa nổi bật nhất
+          const start = Math.floor(size * 0.15);
+          const end = Math.ceil(size * 0.85);
+          for (let y = start; y < end; y++) {
+            for (let x = start; x < end; x++) {
+              const i = (y * size + x) * 4;
+              const r = data[i] / 255;
+              const g = data[i + 1] / 255;
+              const b = data[i + 2] / 255;
+              const max = Math.max(r, g, b);
+              const min = Math.min(r, g, b);
+              const d = max - min;
+              const v = max;
+              const s = max === 0 ? 0 : d / max;
+
+              if (v < 0.16) continue; // bóng tối
+              if (s < 0.15 && v > 0.78) {
+                counts.white++;
+                whiteTotal++;
+                continue;
+              }
+              if (s < 0.18) continue; // nền xám / giấy gói
+
+              let h = 0;
+              if (d !== 0) {
+                if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) * 60;
+                else if (max === g) h = ((b - r) / d + 2) * 60;
+                else h = ((r - g) / d + 4) * 60;
+              }
+
+              // Bỏ qua sắc xanh lá cây của lá/cành (72..165)
+              if (h >= 72 && h <= 165) continue;
+
+              coloredTotal++;
+              if (h >= 340 || h < 14) {
+                if (v > 0.72 && s < 0.52) counts.pink++;
+                else counts.red++;
+              } else if (h >= 14 && h < 40) {
+                if (v > 0.75 && s < 0.45) counts.pink++;
+                else counts.orange++;
+              } else if (h >= 40 && h < 72) {
+                counts.yellow++;
+              } else if (h >= 165 && h < 255) {
+                counts.blue++;
+              } else if (h >= 255 && h < 312) {
+                counts.purple++;
+              } else {
+                counts.pink++;
+              }
+            }
+          }
+
+          let dominant = "mixed";
+          if (coloredTotal < 45 && whiteTotal > 80) {
+            dominant = "white";
+          } else if (coloredTotal > 0) {
+            const ranked = ["red", "pink", "yellow", "orange", "blue", "purple"]
+              .map((k) => [k, counts[k]])
+              .sort((a, b) => b[1] - a[1]);
+            dominant = ranked[0][1] > 0 ? ranked[0][0] : "white";
+          }
+
+          resolve({
+            filename: cleanName,
+            dominant_color: dominant,
+            palette: counts,
+          });
+        } catch {
+          resolve({ filename: cleanName, dominant_color: "unknown", palette: {} });
+        }
+      };
+      img.onerror = () => resolve({ filename: cleanName, dominant_color: "unknown", palette: {} });
+      img.src = dataUrl;
+    });
+  };
+
   // 6. Gửi tin nhắn tới AI Chatbot
   const handleSendMessage = async (customText = null) => {
     const textToSend = customText || inputMessage;
     const imgToSend = chatImage;
+    const imgNameToSend = chatImageName;
     if (!textToSend.trim() && !imgToSend) return;
     if (isLoading) return;
 
@@ -536,16 +638,20 @@ export default function App() {
     setMessages(prev => [...prev, userMsg]);
     if (!customText) setInputMessage("");
     setChatImage(null);
+    setChatImageName("");
     if (chatFileRef.current) chatFileRef.current.value = "";
     setIsLoading(true);
 
     try {
+      const imageMeta = imgToSend ? await analyzeFlowerImage(imgToSend, imgNameToSend) : null;
       const res = await fetch(`${BACKEND_URL}/api/chat/`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ 
+          mode: imgToSend ? "identify_flower" : "chat",
           message: userMsg.text,
-          image_base64: imgToSend
+          image_base64: imgToSend,
+          image_meta: imageMeta
         })
       });
       const data = await res.json();
@@ -553,7 +659,7 @@ export default function App() {
     } catch (error) {
       setMessages(prev => [...prev, { 
         sender: "bot", 
-        text: "Ôi, không thể kết nối tới máy chủ AI. Bạn kiểm tra xem Backend FastAPI đã bật chưa nhé!" 
+        text: "Ôi, không thể kết nối tới máy chủ AI. Bạn kiểm tra kết nối mạng và thử lại nhé!" 
       }]);
     } finally {
       setIsLoading(false);
@@ -569,16 +675,19 @@ export default function App() {
     setIsScanning(true);
     setScanResult("");
     try {
+      const imageMeta = await analyzeFlowerImage(scanImage, scanImageName);
       const res = await fetch(`${BACKEND_URL}/api/chat/`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          mode: "identify_flower",
           message: "Hãy nhận diện chi tiết loài hoa trong ảnh này: Tên hoa là gì, biểu tượng và ý nghĩa cảm xúc, kèm lời khuyên chăm sóc ngắn gọn. Gợi ý 1-2 mẫu hoa tương tự của shop.",
-          image_base64: scanImage
+          image_base64: scanImage,
+          image_meta: imageMeta
         })
       });
       const data = await res.json();
-      setScanResult(data.reply);
+      setScanResult(data.reply || "Không thể phân tích ảnh lúc này, bạn thử lại nhé!");
     } catch (err) {
       setScanResult("Không thể nhận diện lúc này, bạn thử lại sau ít giây nhé!");
     } finally {
@@ -590,14 +699,26 @@ export default function App() {
   const handleGenerateCard = async () => {
     setIsGeneratingCard(true);
     try {
-      const prompt = `Bạn là chuyên gia viết lời chúc thiệp tặng hoa. Hãy viết 2 lời chúc thật ngọt ngào, tinh tế, giàu cảm xúc cho dịp [${cardOccasion}], người nhận là [${cardRecipient}], phong cách [${cardTone}]. Viết súc tích, chạm tới trái tim (mỗi mẫu 2-3 câu).`;
+      const recipientClean = (cardRecipient || "").trim() || "người thương";
+      const prompt = `Bạn là chuyên gia viết lời chúc thiệp tặng hoa. Hãy viết 2 mẫu lời chúc thật ngọt ngào, tinh tế, giàu cảm xúc cho dịp [${cardOccasion}], người nhận là [${recipientClean}], phong cách [${cardTone}]. Viết súc tích, chạm tới trái tim (mỗi mẫu 2-3 câu). Tuyệt đối không kèm thẻ gợi ý hoa.`;
       const res = await fetch(`${BACKEND_URL}/api/chat/`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: prompt })
+        body: JSON.stringify({
+          mode: "card_writer",
+          message: prompt,
+          card_params: {
+            occasion: cardOccasion,
+            recipient: recipientClean,
+            tone: cardTone
+          }
+        })
       });
       const data = await res.json();
-      setGeneratedCard(data.reply);
+      const cleanedCard = (data.reply || "")
+        .replace(/\[SUGGESTED_FLOWERS:\s*[\d,\s]+\]/g, "")
+        .trim();
+      setGeneratedCard(cleanedCard || "Chúc bạn một ngày luôn ngập tràn hoa thơm, niềm vui và hạnh phúc viên mãn!");
     } catch (err) {
       setGeneratedCard("Chúc bạn một ngày luôn ngập tràn hoa thơm, niềm vui và hạnh phúc viên mãn!");
     } finally {
@@ -1461,6 +1582,8 @@ export default function App() {
                   onChange={(e) => {
                     const f = e.target.files && e.target.files[0];
                     if (f) {
+                      setScanImageName(f.name || "");
+                      setScanResult("");
                       const r = new FileReader();
                       r.onloadend = () => setScanImage(r.result);
                       r.readAsDataURL(f);
@@ -1486,7 +1609,7 @@ export default function App() {
                       </div>
                       <button 
                         style={{ background: '#fee2e2', border: 'none', color: '#ef4444', padding: '8px 14px', borderRadius: '10px', cursor: 'pointer', fontSize: '12px', fontWeight: '700' }}
-                        onClick={() => { setScanImage(null); setScanResult(""); }}
+                        onClick={() => { setScanImage(null); setScanImageName(""); setScanResult(""); if (scannerInputRef.current) scannerInputRef.current.value = ""; }}
                       >
                         Đổi ảnh khác
                       </button>
@@ -1502,16 +1625,61 @@ export default function App() {
                       <span>{isScanning ? "Đang phân tích hình ảnh hoa..." : "Bắt đầu nhận diện hoa bằng AI"}</span>
                     </button>
 
-                    {scanResult && (
-                      <div style={{ marginTop: '20px', background: '#ecfdf5', border: '1.5px solid #a7f3d0', padding: '18px', borderRadius: '18px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#065f46', fontWeight: '800', marginBottom: '8px' }}>
-                          <CheckCircle2 size={18} color="#059669" /> Kết Quả Phân Tích Loài Hoa:
+                    {scanResult && (() => {
+                      const scanTagMatch = scanResult.match(/\[SUGGESTED_FLOWERS:\s*([\d,\s]+)\]/);
+                      const cleanScanText = scanTagMatch ? scanResult.replace(scanTagMatch[0], "").trim() : scanResult;
+                      const scanSuggestedIds = scanTagMatch
+                        ? scanTagMatch[1].split(",").map(id => parseInt(id.trim(), 10)).filter(id => !isNaN(id))
+                        : [];
+                      const scanSuggestedFlowers = scanSuggestedIds
+                        .map(id => flowers.find(f => f.id === id))
+                        .filter(Boolean);
+
+                      return (
+                        <div style={{ marginTop: '20px', background: '#ecfdf5', border: '1.5px solid #a7f3d0', padding: '18px', borderRadius: '18px' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#065f46', fontWeight: '800', marginBottom: '8px' }}>
+                            <CheckCircle2 size={18} color="#059669" /> Kết Quả Phân Tích Loài Hoa:
+                          </div>
+                          <div style={{ fontSize: '14px', color: '#1e293b', whiteSpace: 'pre-wrap', lineHeight: '1.65' }}>
+                            {renderFormattedText(cleanScanText)}
+                          </div>
+
+                          {scanSuggestedFlowers.length > 0 && (
+                            <div style={{ marginTop: '14px', paddingTop: '14px', borderTop: '1px dashed #a7f3d0', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                              <div style={{ fontSize: '12px', fontWeight: '800', color: '#065f46', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                <Sparkles size={14} /> MẪU HOA TƯƠNG ĐỒNG TẠI SMART FLOWER:
+                              </div>
+                              {scanSuggestedFlowers.map(f => (
+                                <div key={f.id} className="chat-flower-card" style={{ background: '#ffffff' }}>
+                                  <img
+                                    src={f.image_url}
+                                    alt={f.name}
+                                    className="chat-flower-img"
+                                    style={{ cursor: 'pointer' }}
+                                    onClick={() => { setSelectedFlowerDetail(f); setDetailQty(1); setIsToolsOpen(false); }}
+                                  />
+                                  <div
+                                    className="chat-flower-info"
+                                    style={{ cursor: 'pointer' }}
+                                    onClick={() => { setSelectedFlowerDetail(f); setDetailQty(1); setIsToolsOpen(false); }}
+                                  >
+                                    <div className="chat-flower-name" title={f.name}>{f.name}</div>
+                                    <div className="chat-flower-price">{f.price.toLocaleString('vi-VN')} đ</div>
+                                  </div>
+                                  <button
+                                    className="chat-flower-btn"
+                                    onClick={() => addToCart(f)}
+                                  >
+                                    <ShoppingBag size={12} />
+                                    <span>+ Thêm</span>
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+                          )}
                         </div>
-                        <div style={{ fontSize: '14px', color: '#1e293b', whiteSpace: 'pre-wrap', lineHeight: '1.65' }}>
-                          {renderFormattedText(scanResult)}
-                        </div>
-                      </div>
-                    )}
+                      );
+                    })()}
                   </div>
                 )}
               </div>
@@ -1846,6 +2014,7 @@ export default function App() {
               onChange={(e) => {
                 const f = e.target.files && e.target.files[0];
                 if (f) {
+                  setChatImageName(f.name || "");
                   const r = new FileReader();
                   r.onloadend = () => setChatImage(r.result);
                   r.readAsDataURL(f);
