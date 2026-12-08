@@ -37,7 +37,7 @@ FLOWERS_50 = [
     {
         "name": "Bó hoa Sinh Nhật Ngọt Ngào",
         "price": 450000,
-        "image_url": IMG_PINK_ROSES,
+        "image_url": "/flowers/flower_01.jpg",
         "main_flowers": "Hoa Hồng Kem Dâu, Baby Trắng",
         "color_tone": "Hồng Pastel",
         "occasion": "Sinh nhật",
@@ -49,7 +49,7 @@ FLOWERS_50 = [
     {
         "name": "Hộp hoa Sunshine Sinh Nhật",
         "price": 580000,
-        "image_url": IMG_SUNFLOWER,
+        "image_url": "/flowers/flower_02.jpg",
         "main_flowers": "Hoa Hướng Dương, Cúc Tana",
         "color_tone": "Vàng - Cam",
         "occasion": "Sinh nhật",
@@ -61,7 +61,7 @@ FLOWERS_50 = [
     {
         "name": "Giỏ hoa Sinh Nhật Tinh Tế",
         "price": 750000,
-        "image_url": IMG_FLOWER_BASKET,
+        "image_url": "/flowers/flower_03.jpg",
         "main_flowers": "Lan Hồ Điệp Mini, Cát Tường",
         "color_tone": "Trắng - Hồng cam",
         "occasion": "Sinh nhật",
@@ -73,7 +73,7 @@ FLOWERS_50 = [
     {
         "name": "Bó hoa Cúc Mẫu Đơn Sinh Nhật",
         "price": 680000,
-        "image_url": IMG_PASTEL_ROSES,
+        "image_url": "/flowers/flower_04.jpg",
         "main_flowers": "Cúc Mẫu Đơn, Hồng Ohara",
         "color_tone": "Hồng Tím",
         "occasion": "Sinh nhật",
@@ -85,7 +85,7 @@ FLOWERS_50 = [
     {
         "name": "Bó hoa Baby Cầu Vồng Sinh Nhật",
         "price": 390000,
-        "image_url": IMG_WILDFLOWER,
+        "image_url": "/flowers/flower_05.jpg",
         "main_flowers": "Baby sấy màu Pastel",
         "color_tone": "Đa sắc nhẹ",
         "occasion": "Sinh nhật",
@@ -97,7 +97,7 @@ FLOWERS_50 = [
     {
         "name": "Bó hoa Tulip Hà Lan Sinh Nhật",
         "price": 850000,
-        "image_url": IMG_TULIPS,
+        "image_url": "/flowers/flower_06.jpg",
         "main_flowers": "Hoa Tulip Vàng & Trắng",
         "color_tone": "Vàng - Trắng",
         "occasion": "Sinh nhật",
@@ -109,7 +109,7 @@ FLOWERS_50 = [
     {
         "name": "Lẵng hoa Sinh Nhật Trái Cây & Hoa",
         "price": 1200000,
-        "image_url": IMG_LUXURY_BOX,
+        "image_url": "/flowers/flower_07.jpg",
         "main_flowers": "Hồng Đỏ, Trái Cây Thượng Hạng",
         "color_tone": "Đỏ - Xanh lá",
         "occasion": "Sinh nhật",
@@ -121,7 +121,7 @@ FLOWERS_50 = [
     {
         "name": "Bó hoa Hồng Đỏ Sinh Nhật Cổ Điển",
         "price": 520000,
-        "image_url": IMG_RED_ROMANCE,
+        "image_url": "/flowers/flower_08.jpg",
         "main_flowers": "Hồng Đỏ Pháp, Lá Bạc",
         "color_tone": "Đỏ nhung",
         "occasion": "Sinh nhật",
@@ -133,7 +133,7 @@ FLOWERS_50 = [
     {
         "name": "Hộp hoa Mica Tình Cảm Sinh Nhật",
         "price": 650000,
-        "image_url": IMG_ROSE_BASKET,
+        "image_url": "/flowers/flower_09.jpg",
         "main_flowers": "Hồng Vĩnh Cửu, Baby",
         "color_tone": "Hồng phấn",
         "occasion": "Sinh nhật",
@@ -145,7 +145,7 @@ FLOWERS_50 = [
     {
         "name": "Bó hoa Cẩm Tú Cầu Xanh Dịu Mát",
         "price": 480000,
-        "image_url": IMG_VIBRANT_MIX,
+        "image_url": "/flowers/flower_10.jpg",
         "main_flowers": "Cẩm Tú Cầu, Thạch Thảo Trắng",
         "color_tone": "Xanh biển - Trắng",
         "occasion": "Sinh nhật",
@@ -159,7 +159,7 @@ FLOWERS_50 = [
     {
         "name": "Kệ hoa Khai Trương Đại Phát Đại Tài",
         "price": 1450000,
-        "image_url": IMG_STAND_OPENING,
+        "image_url": "/flowers/flower_11.jpg",
         "main_flowers": "Hướng Dương, Lan Vũ Nữ, Hồng Môn",
         "color_tone": "Vàng - Đỏ may mắn",
         "occasion": "Khai trương",
@@ -171,7 +171,7 @@ FLOWERS_50 = [
     {
         "name": "Lẵng hoa Khai Trương Để Bàn Hồng Phát",
         "price": 750000,
-        "image_url": IMG_FESTIVE_BOUQUET,
+        "image_url": "/flowers/flower_12.jpg",
         "main_flowers": "Hồng Cam, Đồng Tiền, Hướng Dương",
         "color_tone": "Cam cháy - Vàng rực",
         "occasion": "Khai trương",
@@ -183,7 +183,7 @@ FLOWERS_50 = [
     {
         "name": "Chậu Lan Hồ Điệp Hoàng Kim (5 cành)",
         "price": 1850000,
-        "image_url": IMG_ORCHID_POT,
+        "image_url": "/flowers/flower_13.jpg",
         "main_flowers": "Lan Hồ Điệp Vàng Hoàng Kim",
         "color_tone": "Vàng Phú Quý",
         "occasion": "Khai trương",
@@ -195,7 +195,7 @@ FLOWERS_50 = [
     {
         "name": "Kệ hoa Khai Trương Mã Đáo Thành Công",
         "price": 1950000,
-        "image_url": IMG_GOLDEN_BLOOM,
+        "image_url": "/flowers/flower_14.jpg",
         "main_flowers": "Thiên Điểu, Hồng Môn, Ly Vàng",
         "color_tone": "Đỏ rực - Cam lửa",
         "occasion": "Khai trương",
@@ -207,7 +207,7 @@ FLOWERS_50 = [
     {
         "name": "Bình hoa Gốm Khai Trương Tân Niên",
         "price": 890000,
-        "image_url": IMG_LUXURY_BOX,
+        "image_url": "/flowers/flower_15.jpg",
         "main_flowers": "Cúc Mẫu Đơn Vàng, Hồng Nhập Khẩu",
         "color_tone": "Vàng Hoàng Gia",
         "occasion": "Khai trương",
@@ -219,7 +219,7 @@ FLOWERS_50 = [
     {
         "name": "Kệ hoa Khai Trương Pastel Hàn Quốc",
         "price": 1350000,
-        "image_url": IMG_WARM_BLOOMS,
+        "image_url": "/flowers/flower_16.jpg",
         "main_flowers": "Hồng Juliet, Cát Tường",
         "color_tone": "Cam Pastel - Trắng",
         "occasion": "Khai trương",
@@ -231,7 +231,7 @@ FLOWERS_50 = [
     {
         "name": "Giỏ hoa Khai Trương Sung Túc",
         "price": 620000,
-        "image_url": IMG_FLOWER_BASKET,
+        "image_url": "/flowers/flower_17.jpg",
         "main_flowers": "Đồng Tiền Đỏ, Hướng Dương",
         "color_tone": "Đỏ - Vàng",
         "occasion": "Khai trương",
@@ -243,7 +243,7 @@ FLOWERS_50 = [
     {
         "name": "Kệ hoa Khai Trương Tương Lai Tươi Sáng",
         "price": 1600000,
-        "image_url": IMG_STAND_OPENING,
+        "image_url": "/flowers/flower_18.jpg",
         "main_flowers": "Lan Mokara, Hồng Môn Trắng, Hướng Dương",
         "color_tone": "Vàng - Trắng",
         "occasion": "Khai trương",
@@ -255,7 +255,7 @@ FLOWERS_50 = [
     {
         "name": "Thuyền hoa Khai Trương Thuận Buồm Xuôi Gió",
         "price": 1150000,
-        "image_url": IMG_ROSE_BASKET,
+        "image_url": "/flowers/flower_19.jpg",
         "main_flowers": "Hồng Cổ Sapa, Cát Tường",
         "color_tone": "Hồng cánh sen - Trắng",
         "occasion": "Khai trương",
@@ -267,7 +267,7 @@ FLOWERS_50 = [
     {
         "name": "Kệ hoa Khai Trương Đỉnh Cao Thịnh Vượng",
         "price": 2500000,
-        "image_url": IMG_STAND_OPENING,
+        "image_url": "/flowers/flower_20.jpg",
         "main_flowers": "Hồ Điệp Tím, Hồng Ecuador Đỏ",
         "color_tone": "Đỏ Nhung - Tím",
         "occasion": "Khai trương",
@@ -281,7 +281,7 @@ FLOWERS_50 = [
     {
         "name": "Bó hoa 99 Bông Hồng Đỏ Tình Yêu Vĩnh Cửu",
         "price": 1890000,
-        "image_url": IMG_RED_ROSES,
+        "image_url": "/flowers/flower_21.jpg",
         "main_flowers": "Hồng Đỏ Ecuador 99 bông",
         "color_tone": "Đỏ rực quyến rũ",
         "occasion": "Tình yêu",
@@ -293,7 +293,7 @@ FLOWERS_50 = [
     {
         "name": "Bó hoa Hồng Juliet Nàng Thơ",
         "price": 690000,
-        "image_url": IMG_PASTEL_ROSES,
+        "image_url": "/flowers/flower_22.jpg",
         "main_flowers": "Hồng Juliet Triệu Đô, Baby",
         "color_tone": "Cam đào ngọt ngào",
         "occasion": "Tình yêu",
@@ -305,7 +305,7 @@ FLOWERS_50 = [
     {
         "name": "Bó hoa Hồng Pastel Trái Tim Em",
         "price": 520000,
-        "image_url": IMG_PINK_ROSES,
+        "image_url": "/flowers/flower_23.jpg",
         "main_flowers": "Hồng Phấn Đà Lạt, Thạch Thảo",
         "color_tone": "Hồng baby - Trắng",
         "occasion": "Tình yêu",
@@ -317,7 +317,7 @@ FLOWERS_50 = [
     {
         "name": "Hộp hoa Tình Yêu Trái Tim Bí Mật",
         "price": 790000,
-        "image_url": IMG_ROSE_BOUQUET,
+        "image_url": "/flowers/flower_24.jpg",
         "main_flowers": "Hồng Đỏ Nhung, Socola Thụy Sĩ",
         "color_tone": "Đỏ nhung - Vàng kim",
         "occasion": "Tình yêu",
@@ -329,7 +329,7 @@ FLOWERS_50 = [
     {
         "name": "Bó hoa Tulip Đỏ Tình Say",
         "price": 920000,
-        "image_url": IMG_TULIPS,
+        "image_url": "/flowers/flower_25.jpg",
         "main_flowers": "Tulip Đỏ Hà Lan Nhập Khẩu",
         "color_tone": "Đỏ Ruby",
         "occasion": "Tình yêu",
@@ -341,7 +341,7 @@ FLOWERS_50 = [
     {
         "name": "Bó hoa Cẩm Chướng Hồng Thủy Chung",
         "price": 380000,
-        "image_url": IMG_WILDFLOWER,
+        "image_url": "/flowers/flower_26.jpg",
         "main_flowers": "Cẩm Chướng Hồng, Sao Tím",
         "color_tone": "Hồng phấn",
         "occasion": "Tình yêu",
@@ -353,7 +353,7 @@ FLOWERS_50 = [
     {
         "name": "Bó hoa Hồng Trắng Tinh Khôi Tình Đầu",
         "price": 490000,
-        "image_url": IMG_WHITE_LILY,
+        "image_url": "/flowers/flower_27.jpg",
         "main_flowers": "Hồng Trắng Cồ, Lá Khuynh Diệp",
         "color_tone": "Trắng tuyết",
         "occasion": "Tình yêu",
@@ -365,7 +365,7 @@ FLOWERS_50 = [
     {
         "name": "Bó hoa Hồng Xanh Tình Yêu Phép Màu",
         "price": 890000,
-        "image_url": IMG_ROSE_BOUQUET,
+        "image_url": "/flowers/flower_28.jpg",
         "main_flowers": "Hồng Xanh Hà Lan, Baby",
         "color_tone": "Xanh biển huyền bí",
         "occasion": "Tình yêu",
@@ -377,7 +377,7 @@ FLOWERS_50 = [
     {
         "name": "Bó hoa Hồng Kem Dâu E Ấp",
         "price": 430000,
-        "image_url": IMG_PINK_ROSES,
+        "image_url": "/flowers/flower_29.jpg",
         "main_flowers": "Hồng Kem Dâu, Cúc Họa Mi",
         "color_tone": "Kem hồng nhạt",
         "occasion": "Tình yêu",
@@ -389,7 +389,7 @@ FLOWERS_50 = [
     {
         "name": "Giỏ hoa Tình Yêu Bình Yên Bên Nhau",
         "price": 640000,
-        "image_url": IMG_FLOWER_BASKET,
+        "image_url": "/flowers/flower_30.jpg",
         "main_flowers": "Hồng Đỏ, Cát Tường Trắng",
         "color_tone": "Đỏ - Trắng ấm áp",
         "occasion": "Tình yêu",
@@ -403,7 +403,7 @@ FLOWERS_50 = [
     {
         "name": "Bó hoa Hướng Dương Rạng Rỡ Tương Lai",
         "price": 350000,
-        "image_url": IMG_SUNFLOWER,
+        "image_url": "/flowers/flower_31.jpg",
         "main_flowers": "Hướng Dương Lớn (3 bông), Cúc Tana",
         "color_tone": "Vàng nắng - Xanh lá",
         "occasion": "Tốt nghiệp",
@@ -415,7 +415,7 @@ FLOWERS_50 = [
     {
         "name": "Bó hoa Tốt Nghiệp Kèm Gấu Cử Nhân",
         "price": 420000,
-        "image_url": IMG_WARM_BLOOMS,
+        "image_url": "/flowers/flower_31.jpg",
         "main_flowers": "Hướng Dương, Cát Tường, Gấu Bông",
         "color_tone": "Vàng - Nâu kem",
         "occasion": "Tốt nghiệp",
@@ -427,7 +427,7 @@ FLOWERS_50 = [
     {
         "name": "Bó hoa Cúc Tana Tốt Nghiệp Trẻ Trung",
         "price": 320000,
-        "image_url": IMG_WILDFLOWER,
+        "image_url": "/flowers/flower_50.jpg",
         "main_flowers": "Cúc Tana Hà Lan",
         "color_tone": "Trắng nhụy vàng",
         "occasion": "Tốt nghiệp",
@@ -439,7 +439,7 @@ FLOWERS_50 = [
     {
         "name": "Bó hoa 5 Bông Hướng Dương Vươn Xa",
         "price": 460000,
-        "image_url": IMG_SUNFLOWER,
+        "image_url": "/flowers/flower_39.jpg",
         "main_flowers": "5 Bông Hướng Dương Lớn, Sao Vàng",
         "color_tone": "Vàng tươi",
         "occasion": "Tốt nghiệp",
@@ -451,7 +451,7 @@ FLOWERS_50 = [
     {
         "name": "Bó hoa Baby Khô Tốt Nghiệp Vĩnh Cửu",
         "price": 360000,
-        "image_url": IMG_WILDFLOWER,
+        "image_url": "/flowers/flower_35.jpg",
         "main_flowers": "Hoa Baby Trắng Sấy Khô",
         "color_tone": "Trắng tinh khôi",
         "occasion": "Tốt nghiệp",
@@ -463,7 +463,7 @@ FLOWERS_50 = [
     {
         "name": "Bó hoa Hồng Vàng Nhiệt Huyết Tốt Nghiệp",
         "price": 450000,
-        "image_url": IMG_WARM_BLOOMS,
+        "image_url": "/flowers/flower_36.jpg",
         "main_flowers": "Hồng Vàng Ánh Kim, Calimero",
         "color_tone": "Vàng rực rỡ",
         "occasion": "Tốt nghiệp",
@@ -475,7 +475,7 @@ FLOWERS_50 = [
     {
         "name": "Bó hoa Đồng Tiền Tốt Nghiệp May Mắn",
         "price": 290000,
-        "image_url": IMG_FESTIVE_BOUQUET,
+        "image_url": "/flowers/flower_37.jpg",
         "main_flowers": "Đồng Tiền Cam & Đỏ, Thạch Thảo",
         "color_tone": "Cam - Đỏ may mắn",
         "occasion": "Tốt nghiệp",
@@ -487,7 +487,7 @@ FLOWERS_50 = [
     {
         "name": "Bó hoa Tulip Tốt Nghiệp Thanh Lịch",
         "price": 790000,
-        "image_url": IMG_ORANGE_TULIP,
+        "image_url": "/flowers/flower_38.jpg",
         "main_flowers": "Tulip Cam Hà Lan, Lá Bạc",
         "color_tone": "Cam pastel quý phái",
         "occasion": "Tốt nghiệp",
@@ -499,7 +499,7 @@ FLOWERS_50 = [
     {
         "name": "Bó hoa Hướng Dương Khổng Lồ Khát Vọng",
         "price": 990000,
-        "image_url": IMG_SUNFLOWER,
+        "image_url": "/flowers/flower_39.jpg",
         "main_flowers": "10 Bông Hướng Dương, Hồng Cam Spirit",
         "color_tone": "Vàng cam rực lửa",
         "occasion": "Tốt nghiệp",
@@ -511,7 +511,7 @@ FLOWERS_50 = [
     {
         "name": "Bó hoa Hướng Dương Mix Cẩm Chướng",
         "price": 380000,
-        "image_url": IMG_WARM_BLOOMS,
+        "image_url": "/flowers/flower_40.jpg",
         "main_flowers": "Hướng Dương, Cẩm Chướng Vàng Kem",
         "color_tone": "Vàng dịu dàng",
         "occasion": "Tốt nghiệp",
@@ -525,7 +525,7 @@ FLOWERS_50 = [
     {
         "name": "Kệ hoa Chia Buồn Miền Cực Lạc (2 tầng)",
         "price": 1250000,
-        "image_url": IMG_WHITE_SYMPATHY,
+        "image_url": "/flowers/flower_49.jpg",
         "main_flowers": "Hoa Ly Trắng, Cúc Trắng, Lan Thái",
         "color_tone": "Trắng trang nghiêm",
         "occasion": "Chia buồn",
@@ -537,7 +537,7 @@ FLOWERS_50 = [
     {
         "name": "Kệ hoa Chia Buồn Vòng Tròn Luân Hồi",
         "price": 1450000,
-        "image_url": IMG_WHITE_SYMPATHY,
+        "image_url": "/flowers/flower_42.jpg",
         "main_flowers": "Lan Hồ Điệp Trắng, Cúc Đại Đóa",
         "color_tone": "Trắng - Xanh lá",
         "occasion": "Chia buồn",
@@ -549,7 +549,7 @@ FLOWERS_50 = [
     {
         "name": "Lẵng hoa Chia Buồn Để Bàn Thanh Thản",
         "price": 650000,
-        "image_url": IMG_WHITE_LILY,
+        "image_url": "/flowers/flower_43.jpg",
         "main_flowers": "Hoa Ly Trắng, Hồng Trắng, Cát Tường",
         "color_tone": "Trắng thuần khiết",
         "occasion": "Chia buồn",
@@ -561,7 +561,7 @@ FLOWERS_50 = [
     {
         "name": "Kệ hoa Tang Lễ Thiên Thu An Lạc",
         "price": 1650000,
-        "image_url": IMG_WHITE_PEACE,
+        "image_url": "/flowers/flower_42.jpg",
         "main_flowers": "Lan Mokara Trắng, Cúc Trắng",
         "color_tone": "Trắng thanh tịnh",
         "occasion": "Chia buồn",
@@ -573,7 +573,7 @@ FLOWERS_50 = [
     {
         "name": "Kệ hoa Chia Buồn Thánh Giá Công Giáo",
         "price": 1550000,
-        "image_url": IMG_WHITE_PEACE,
+        "image_url": "/flowers/flower_49.jpg",
         "main_flowers": "Hồng Trắng Cồ, Lan Trắng",
         "color_tone": "Trắng - Xanh",
         "occasion": "Chia buồn",
@@ -585,7 +585,7 @@ FLOWERS_50 = [
     {
         "name": "Vòng hoa Chia Buồn Cúc Vàng Truyền Thống",
         "price": 550000,
-        "image_url": IMG_GOLDEN_BLOOM,
+        "image_url": "/flowers/flower_46.jpg",
         "main_flowers": "Cúc Vàng Đại Đóa, Hoa Vàng Anh",
         "color_tone": "Vàng trang nghiêm",
         "occasion": "Chia buồn",
@@ -597,7 +597,7 @@ FLOWERS_50 = [
     {
         "name": "Kệ hoa Chia Buồn Tím Hoài Niệm",
         "price": 1350000,
-        "image_url": IMG_WHITE_SYMPATHY,
+        "image_url": "/flowers/flower_47.jpg",
         "main_flowers": "Lan Tím Hồ Điệp, Cúc Mẫu Đơn Tím",
         "color_tone": "Tím hoài niệm",
         "occasion": "Chia buồn",
@@ -609,7 +609,7 @@ FLOWERS_50 = [
     {
         "name": "Giỏ hoa Viếng Tang Lễ Bình An",
         "price": 490000,
-        "image_url": IMG_WHITE_LILY,
+        "image_url": "/flowers/flower_43.jpg",
         "main_flowers": "Hồng Trắng, Cúc Thạch Thảo Trắng",
         "color_tone": "Trắng tinh khiết",
         "occasion": "Chia buồn",
@@ -621,7 +621,7 @@ FLOWERS_50 = [
     {
         "name": "Kệ hoa Chia Buồn 2 Tầng Kính Viếng",
         "price": 1850000,
-        "image_url": IMG_WHITE_SYMPATHY,
+        "image_url": "/flowers/flower_49.jpg",
         "main_flowers": "Hồ Điệp Trắng Nhập Khẩu, Cúc Trắng",
         "color_tone": "Trắng Hoàng Kim",
         "occasion": "Chia buồn",
@@ -633,7 +633,7 @@ FLOWERS_50 = [
     {
         "name": "Bó hoa Cúc Trắng Tiễn Biệt",
         "price": 250000,
-        "image_url": IMG_WHITE_LILY,
+        "image_url": "/flowers/flower_50.jpg",
         "main_flowers": "Cúc Họa Mi Trắng, Cúc Mai",
         "color_tone": "Trắng mộc mạc",
         "occasion": "Chia buồn",
