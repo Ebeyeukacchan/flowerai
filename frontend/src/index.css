@@ -1226,17 +1226,18 @@ h1, h2, h3, .font-serif {
 /* 9. CHATBOT WINDOW */
 .chat-window {
   position: fixed;
-  bottom: 90px;
-  right: 28px;
-  width: 400px;
-  height: 580px;
+  bottom: 20px;
+  right: 24px;
+  width: min(400px, calc(100vw - 24px));
+  height: min(550px, calc(100vh - 96px));
+  max-height: calc(100vh - 96px);
   background: white;
-  border-radius: 28px;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.18);
+  border-radius: 24px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2);
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  z-index: 60;
+  z-index: 1050;
   border: 1.5px solid var(--royal-gold-border);
 }
 
