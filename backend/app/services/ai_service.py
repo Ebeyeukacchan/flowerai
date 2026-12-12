@@ -282,9 +282,13 @@ def generate_chat_response(
 
     # 1. CHẾ ĐỘ SOẠN THIỆP AI (ưu tiên cao nhất, không bị từ khóa tư vấn hoa chặn)
     is_card_writer = (
-        mode_clean == "card_writer"
+        mode_clean in ("card", "card_writer")
         or bool(card_params)
-        or ("viết" in user_msg_clean and ("lời chúc" in user_msg_clean or "thiệp" in user_msg_clean))
+        or any(
+            kw in user_msg_clean
+            for kw in ("soạn thiệp", "lời chúc", "viết thiệp", "soạn lời chúc", "thiệp chúc", "thiệp tặng")
+        )
+        or ("viết" in user_msg_clean and "thiệp" in user_msg_clean)
     )
     if is_card_writer:
         params = parse_card_params(user_message, card_params)

@@ -34,6 +34,11 @@
   box-sizing: border-box;
 }
 
+html, body, #root {
+  width: 100%;
+  max-width: 100%;
+}
+
 body {
   font-family: 'Plus Jakarta Sans', sans-serif;
   background-color: var(--silk-creamy);
@@ -132,7 +137,8 @@ h1, h2, h3, .font-serif {
 }
 
 .container {
-  max-width: 1240px;
+  width: 100%;
+  max-width: 1320px;
   margin: 0 auto;
   padding: 0 24px;
 }
@@ -153,7 +159,8 @@ h1, h2, h3, .font-serif {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 16px;
+  gap: 14px;
+  flex-wrap: nowrap;
 }
 
 .logo {
@@ -161,6 +168,8 @@ h1, h2, h3, .font-serif {
   align-items: center;
   gap: 12px;
   text-decoration: none;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .logo-badge {
@@ -195,7 +204,9 @@ h1, h2, h3, .font-serif {
 .header-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  flex-shrink: 0;
+  flex-wrap: nowrap;
 }
 
 /* NÚT PHÁT NHẠC MONO TRÊN HEADER */
@@ -203,14 +214,16 @@ h1, h2, h3, .font-serif {
   background: #ffffff;
   border: 1.5px solid var(--royal-gold-border);
   color: var(--royal-wine);
-  padding: 8px 16px;
+  padding: 8px 14px;
   border-radius: 9999px;
   cursor: pointer;
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   font-weight: 700;
   font-size: 13px;
+  white-space: nowrap;
+  flex-shrink: 0;
   transition: all 0.25s ease;
   box-shadow: 0 2px 10px rgba(197, 160, 89, 0.1);
 }
@@ -280,14 +293,16 @@ h1, h2, h3, .font-serif {
   background: #ffffff;
   border: 1.5px solid var(--royal-gold-border);
   color: var(--royal-wine);
-  padding: 8px 18px;
+  padding: 8px 14px;
   border-radius: 9999px;
   cursor: pointer;
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   font-weight: 700;
   font-size: 13px;
+  white-space: nowrap;
+  flex-shrink: 0;
   transition: all 0.2s;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
 }
@@ -824,10 +839,11 @@ h1, h2, h3, .font-serif {
 
 .categories-bar {
   display: flex;
-  gap: 12px;
-  overflow-x: auto;
-  padding-bottom: 12px;
-  scrollbar-width: none;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  overflow-x: visible;
+  padding-bottom: 4px;
 }
 
 .categories-bar::-webkit-scrollbar {
@@ -836,15 +852,16 @@ h1, h2, h3, .font-serif {
 
 .category-pill {
   white-space: nowrap;
-  padding: 10px 22px;
+  padding: 9px 18px;
   border-radius: 9999px;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 700;
   cursor: pointer;
   border: 1.5px solid transparent;
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
+  flex-shrink: 0;
   transition: all 0.25s ease;
 }
 
@@ -2290,7 +2307,8 @@ h1, h2, h3, .font-serif {
 .header-left-group {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
+  flex-shrink: 0;
 }
 
 .hamburger-menu-btn {
@@ -3167,4 +3185,58 @@ h1, h2, h3, .font-serif {
 @keyframes slideInRightCart {
   from { transform: translateX(100%); }
   to { transform: translateX(0); }
+}
+
+/* NÚT ĐÓNG MODAL & CHAT ACCESSIBLE (<button>) */
+.modal-icon-close-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #475569;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.2s ease;
+}
+
+.modal-icon-close-btn:hover {
+  background: #fff1f5;
+  color: var(--royal-wine);
+  border-color: #fecdd3;
+}
+
+.chat-close-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.2s ease;
+}
+
+.chat-close-btn:hover {
+  background: rgba(255, 255, 255, 0.28);
+  transform: scale(1.04);
+}
+
+@media (max-width: 860px) {
+  .header-content {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .header-actions {
+    width: 100%;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
 }

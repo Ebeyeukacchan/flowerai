@@ -245,41 +245,39 @@ export default function App() {
   const [chatImageName, setChatImageName] = useState("");
   const chatFileRef = useRef(null);
 
-  // Tự động kích hoạt nhạc du dương ngay khi người dùng chạm vào web lần đầu
+  // Đóng nhanh Modal / Drawer / Florist AI bằng phím Escape
   useEffect(() => {
-    const handleFirstTouch = () => {
-      if (audioRef.current && !isMusicPlaying) {
-        audioRef.current.volume = 0.35;
-        audioRef.current.play().then(() => {
-          setIsMusicPlaying(true);
-        }).catch(() => {
-          // Trình duyệt chặn autoplay khi chưa có cử chỉ trực tiếp
-        });
-      }
+    const handleKeyDown = (e) => {
+      if (e.key !== "Escape") return;
+      if (isAuthModalOpen) setIsAuthModalOpen(false);
+      else if (selectedFlowerDetail) setSelectedFlowerDetail(null);
+      else if (isToolsOpen) setIsToolsOpen(false);
+      else if (isCartOpen) setIsCartOpen(false);
+      else if (isLeftSidebarOpen) setIsLeftSidebarOpen(false);
+      else if (isChatOpen) setIsChatOpen(false);
     };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isAuthModalOpen, selectedFlowerDetail, isToolsOpen, isCartOpen, isLeftSidebarOpen, isChatOpen]);
 
-    window.addEventListener('click', handleFirstTouch, { once: true });
-    window.addEventListener('keydown', handleFirstTouch, { once: true });
-    window.addEventListener('touchstart', handleFirstTouch, { once: true });
-
-    return () => {
-      window.removeEventListener('click', handleFirstTouch);
-      window.removeEventListener('keydown', handleFirstTouch);
-      window.removeEventListener('touchstart', handleFirstTouch);
-    };
-  }, [isMusicPlaying]);
-
+  // Đồng bộ tuyệt đối trạng thái phát/tạm dừng với thẻ <audio> thực tế
   const toggleMusic = (e) => {
     if (e) e.stopPropagation();
-    if (!audioRef.current) return;
-    if (isMusicPlaying) {
-      audioRef.current.pause();
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (!audio.paused) {
+      audio.pause();
       setIsMusicPlaying(false);
     } else {
-      audioRef.current.volume = 0.35;
-      audioRef.current.play().then(() => {
-        setIsMusicPlaying(true);
-      }).catch(err => console.error("Lỗi phát nhạc:", err));
+      audio.volume = 0.35;
+      const playPromise = audio.play();
+      if (playPromise !== undefined) {
+        playPromise
+          .then(() => setIsMusicPlaying(true))
+          .catch(() => setIsMusicPlaying(false));
+      } else {
+        setIsMusicPlaying(!audio.paused);
+      }
     }
   };
 
@@ -729,7 +727,7 @@ export default function App() {
   // 9. Tra cứu đơn hàng nhanh trong Bảng Tiện Ích
   const handleTrackOrder = async () => {
     if (!trackerCode.trim()) {
-      alert("Vui lòng nhập mã đơn hàng (ví dụ: DH-1001)!");
+      alert("Vui lòng nhập mã đơn hàng (ví dụ: DH-2881)!");
       return;
     }
     setIsTrackingOrder(true);
@@ -806,7 +804,16 @@ export default function App() {
   return (
     <div>
       {/* 0. AUDIO ELEMENT PHÁT BÀI CHĂM HOA - MONO */}
-      <audio ref={audioRef} src="/cham-hoa-mono.m4a" loop preload="auto" />
+      <audio
+        ref={audioRef}
+        src="/cham-hoa-mono.m4a"
+        loop
+        preload="auto"
+        onPlay={() => setIsMusicPlaying(true)}
+        onPause={() => setIsMusicPlaying(false)}
+        onEnded={() => setIsMusicPlaying(false)}
+        onError={() => setIsMusicPlaying(false)}
+      />
 
       {/* 1. TOP ANNOUNCEMENT BAR */}
       <div className="announcement-bar">
@@ -1061,7 +1068,7 @@ export default function App() {
             <div className="left-drawer-item-text">
               <div className="left-drawer-item-name">Nhạc nền: Chăm Hoa</div>
               <div className="left-drawer-item-desc">
-                {isMusicPlaying ? "Đang phát — bấm để tạm dừng" : "Bấm để phát giai điệu thư giãn"}
+                {isMusicPlaying ? "Đang phát — bấm để tạm dừng" : "Tạm dừng — bấm để phát nhạc"}
               </div>
             </div>
           </button>
@@ -1540,7 +1547,15 @@ export default function App() {
                   <p style={{ fontSize: '13px', color: '#059669', fontWeight: '700' }}>Khám phá các tính năng AI độc đáo cùng Smart Flower</p>
                 </div>
               </div>
-              <X size={22} style={{ cursor: 'pointer', color: '#64748b' }} onClick={() => setIsToolsOpen(false)} />
+              <button
+                type="button"
+                className="modal-icon-close-btn"
+                onClick={() => setIsToolsOpen(false)}
+                aria-label="Đóng bảng tiện ích thông minh"
+                title="Đóng (Esc)"
+              >
+                <X size={20} />
+              </button>
             </div>
 
             {/* TAB NAVIGATION */}
@@ -1856,7 +1871,7 @@ export default function App() {
                 <div style={{ display: 'flex', gap: '10px', marginBottom: '18px' }}>
                   <input 
                     type="text" 
-                    placeholder="Nhập mã đơn hàng (ví dụ: DH-1001)..."
+                    placeholder="Nhập mã đơn hàng (ví dụ: DH-2881)..."
                     value={trackerCode}
                     onChange={(e) => setTrackerCode(e.target.value)}
                     style={{ flex: 1, padding: '12px 18px', borderRadius: '9999px', border: '1.5px solid #e2e8f0', outline: 'none', fontSize: '14px' }}
@@ -1909,7 +1924,15 @@ export default function App() {
                 <span>Trực tuyến tư vấn siêu tốc 24/7</span>
               </div>
             </div>
-            <X size={20} style={{ cursor: 'pointer' }} onClick={() => setIsChatOpen(false)} />
+            <button
+              type="button"
+              className="chat-close-btn"
+              onClick={() => setIsChatOpen(false)}
+              aria-label="Đóng cửa sổ Florist AI"
+              title="Đóng (Esc)"
+            >
+              <X size={18} />
+            </button>
           </div>
 
           <div className="chat-messages">
@@ -2052,7 +2075,15 @@ export default function App() {
               <h2 style={{ fontSize: '22px', fontWeight: '800' }}>
                 {orderSuccess ? "Đặt Hàng Thành Công!" : (isCheckoutStep ? "Thông Tin Giao Hoa" : "Giỏ Hàng Của Bạn")}
               </h2>
-              <X size={24} style={{ cursor: 'pointer' }} onClick={() => setIsCartOpen(false)} />
+              <button
+                type="button"
+                className="modal-icon-close-btn"
+                onClick={() => setIsCartOpen(false)}
+                aria-label="Đóng giỏ hàng"
+                title="Đóng (Esc)"
+              >
+                <X size={20} />
+              </button>
             </div>
 
             {/* MÀN HÌNH ĐẶT HÀNG THÀNH CÔNG VỚI MÃ VIETQR */}
@@ -2654,7 +2685,7 @@ export default function App() {
               </p>
               <div className="thesis-box">
                 <div style={{ fontWeight: '800', color: '#fb7185', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <Award size={15} /> KHÓA LUẬN TỐT NGHIỆP CNTT
+                  <Award size={15} /> ĐỒ ÁN TỐT NGHIỆP CNTT
                 </div>
                 <div><strong>Sinh viên:</strong> Nguyễn Như Quỳnh - Lớp CN CNTT K22A</div>
                 <div><strong>MSSV:</strong> DTC235200893</div>

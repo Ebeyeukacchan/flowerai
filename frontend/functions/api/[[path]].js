@@ -501,9 +501,13 @@ async function handleChat(body, env) {
 
   // 1. CHẾ ĐỘ SOẠN THIỆP AI (ưu tiên cao nhất để không bao giờ bị từ khóa tư vấn hoa chặn!)
   const isCardWriter =
+    mode === "card" ||
     mode === "card_writer" ||
     Boolean(body.card_params) ||
-    (lower.includes("viết") && (lower.includes("lời chúc") || lower.includes("thiệp")));
+    ["soạn thiệp", "lời chúc", "viết thiệp", "soạn lời chúc", "thiệp chúc", "thiệp tặng"].some((kw) =>
+      lower.includes(kw)
+    ) ||
+    (lower.includes("viết") && lower.includes("thiệp"));
 
   if (isCardWriter) {
     const params = parseCardParamsFromPrompt(userMessage, body.card_params);

@@ -654,75 +654,63 @@ export const FLOWERS_DATA = [
 export const INITIAL_ORDERS = [
   {
     "id": 3,
-    "order_code": "DH-6078",
-    "customer_name": "jcwiode",
-    "customer_phone": "2353524236352",
-    "delivery_address": "sdczs",
-    "card_message": "",
-    "total_amount": 550000.0,
-    "status": "Chờ xác nhận",
-    "created_at": "2026-10-25 06:55:40.582132",
+    "order_code": "DH-2881",
+    "customer_name": "Nguyễn Như Quỳnh",
+    "customer_phone": "0988666888",
+    "delivery_address": "Đường Z115, Phường Tân Thịnh, TP. Thái Nguyên",
+    "card_message": "Chúc mừng sinh nhật thật rạng rỡ! Mong tuổi mới luôn bình yên, ngọt ngào và ngập tràn hạnh phúc bên những người thương yêu.",
+    "total_amount": 1300000.0,
+    "status": "Đang giao hoa",
+    "created_at": "2026-12-08 09:30:00",
     "items": [
       {
-        "name": "Bó hoa Tình Nồng",
-        "flower_name": "Bó hoa Tình Nồng",
-        "price": 550000.0,
+        "name": "Bó hoa Sinh Nhật Ngọt Ngào",
+        "flower_name": "Bó hoa Sinh Nhật Ngọt Ngào",
+        "price": 450000.0,
+        "quantity": 1
+      },
+      {
+        "name": "Bó hoa Tulip Hà Lan Sinh Nhật",
+        "flower_name": "Bó hoa Tulip Hà Lan Sinh Nhật",
+        "price": 850000.0,
         "quantity": 1
       }
     ]
   },
   {
     "id": 2,
-    "order_code": "DH-9390",
-    "customer_name": "chị quỳnh xinh đẹp tốt bụng",
-    "customer_phone": "0844451977",
-    "delivery_address": "thái nguyên",
-    "card_message": "ok em",
-    "total_amount": 1300000.0,
-    "status": "Đang giao hoa",
-    "created_at": "2026-10-25 03:55:50.977003",
+    "order_code": "DH-2876",
+    "customer_name": "Nguyễn Như Quỳnh",
+    "customer_phone": "0988666888",
+    "delivery_address": "Trường ĐH CNTT & Truyền thông (ICTU), TP. Thái Nguyên",
+    "card_message": "Chúc mừng lễ tốt nghiệp rực rỡ! Chúc bạn luôn vững bước và tỏa sáng trên hành trình tương lai.",
+    "total_amount": 350000.0,
+    "status": "Đã hoàn thành",
+    "created_at": "2026-12-05 14:15:00",
     "items": [
       {
-        "name": "Giỏ hoa Thanh Khiết",
-        "flower_name": "Giỏ hoa Thanh Khiết",
-        "price": 750000.0,
-        "quantity": 1
-      },
-      {
-        "name": "Bó hoa Tình Nồng",
-        "flower_name": "Bó hoa Tình Nồng",
-        "price": 550000.0,
+        "name": "Bó hoa Hướng Dương Rạng Rỡ Tương Lai",
+        "flower_name": "Bó hoa Hướng Dương Rạng Rỡ Tương Lai",
+        "price": 350000.0,
         "quantity": 1
       }
     ]
   },
   {
     "id": 1,
-    "order_code": "DH-2090",
-    "customer_name": "chị quỳnh xinh đẹp tốt bụng",
-    "customer_phone": "0844451977",
-    "delivery_address": "thái nguyn",
-    "card_message": "",
-    "total_amount": 1650000.0,
-    "status": "Đang giao hoa",
-    "created_at": "2026-10-25 03:12:00.406438",
+    "order_code": "DH-2872",
+    "customer_name": "Trần Minh Tuấn",
+    "customer_phone": "0912345678",
+    "delivery_address": "Số 128 Đường Lương Ngọc Quyến, TP. Thái Nguyên",
+    "card_message": "Chúc mừng khai trương hồng phát, vạn sự hanh thông và mã đáo thành công!",
+    "total_amount": 1450000.0,
+    "status": "Chờ xác nhận",
+    "created_at": "2026-12-08 15:20:00",
     "items": [
       {
-        "name": "Giỏ hoa Thanh Khiết",
-        "flower_name": "Giỏ hoa Thanh Khiết",
-        "price": 750000.0,
-        "quantity": 1
-      },
-      {
-        "name": "Bó hoa Tình Nồng",
-        "flower_name": "Bó hoa Tình Nồng",
-        "price": 550000.0,
-        "quantity": 1
-      },
-      {
-        "name": "Bó hoa Nắng Sớm",
-        "flower_name": "Bó hoa Nắng Sớm",
-        "price": 350000.0,
+        "name": "Kệ hoa Khai Trương Đại Phát Đại Tài",
+        "flower_name": "Kệ hoa Khai Trương Đại Phát Đại Tài",
+        "price": 1450000.0,
         "quantity": 1
       }
     ]
