@@ -466,8 +466,13 @@ function identifyFlowerLocal(imageMeta) {
   return `Loài hoa nhận diện: ${chosen.name}\nÝ nghĩa biểu trưng: ${chosen.meaning}\nMẹo chăm sóc: ${chosen.care}\n\n[SUGGESTED_FLOWERS: ${chosen.ids.join(", ")}]`;
 }
 
-async function callGemini(apiKey, systemPrompt, parts, maxOutputTokens = 240, temperature = 0.35) {
-  const models = ["gemini-2.5-flash-lite", "gemini-2.0-flash"];
+async function callGemini(apiKey, systemPrompt, parts, maxOutputTokens = 512, temperature = 0.35) {
+  const models = [
+    "gemini-flash-lite-latest",
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
+    "gemini-flash-latest",
+  ];
   for (const model of models) {
     try {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
@@ -482,13 +487,215 @@ async function callGemini(apiKey, systemPrompt, parts, maxOutputTokens = 240, te
       });
       if (!res.ok) continue;
       const data = await res.json();
-      const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      const resParts = data?.candidates?.[0]?.content?.parts || [];
+      const raw = resParts
+        .filter((p) => !p.thought && typeof p.text === "string")
+        .map((p) => p.text)
+        .join("")
+        .trim();
       if (raw) return cleanMarkdown(raw);
     } catch {
       // thử model kế tiếp
     }
   }
   return null;
+}
+
+function smartCatalogChatFallback(userMessage) {
+  const norm = normalizeVietnamese(userMessage);
+
+  // 1. Hỏi về thông tin giao hàng, cửa hàng, thanh toán, bảo hành
+  if (/(giao hang|giao hoa|ship|bao lau|may tieng|hoa toc)/.test(norm)) {
+    return "Smart Flower giao hoa hỏa tốc trong 60 phút nội thành, chụp ảnh bó hoa thực tế trước khi gửi và bảo hành hoa tươi 3 ngày. Bạn đang muốn đặt hoa cho dịp nào để mình gợi ý mẫu đẹp nhất nhé!";
+  }
+  if (/(dia chi|o dau|chi nhanh|cua hang|gio mo cua|hotline|so dien thoai|lien he)/.test(norm)) {
+    return "Smart Flower có Cơ sở 1 tại Đường Z115, TP. Thái Nguyên và Cơ sở 2 tại 86 Nguyễn Trãi, Thanh Xuân, Hà Nội (mở cửa 07:00 – 22:00 mỗi ngày). Hotline hỗ trợ: 1900 6868 – 0988 123 456.";
+  }
+  if (/(thanh toan|chuyen khoan|vietqr|cod|tien mat|ngan hang)/.test(norm)) {
+    return "Tiệm hỗ trợ thanh toán nhanh qua mã VietQR tự động (MBBank) hoặc tiền mặt khi nhận hoa (COD), kèm miễn phí thiệp chúc mừng thiết kế AI cho mọi đơn hàng nhé!";
+  }
+
+  // 2. Hỏi về cách chăm sóc hoa tươi lâu
+  if (/(cham soc|tuoi lau|cam hoa|giu hoa|bao quan)/.test(norm)) {
+    if (norm.includes("tulip")) {
+      return "Mẹo giữ hoa Tulip tươi lâu 5–8 ngày: thả 1–2 viên đá lạnh vào bình nước sạch mỗi sáng, cắt nhẹ 0,5cm cuống thẳng và để xa trái cây chín (chuối, táo) nhé!\n\n[SUGGESTED_FLOWERS: 6, 25]";
+    }
+    if (norm.includes("huong duong")) {
+      return "Hoa Hướng Dương uống rất nhiều nước: bạn nên giữ mực nước bình ngập 10–15cm, cắt vát gốc 45° mỗi 1–2 ngày và đặt nơi có ánh sáng tự nhiên dịu nhẹ nhé!\n\n[SUGGESTED_FLOWERS: 31, 39]";
+    }
+    if (norm.includes("lan") || norm.includes("ho diep")) {
+      return "Lan Hồ Điệp cực bền (3–6 tuần): chỉ cần tưới ẩm nhẹ vào gốc 1–2 lần/tuần, tuyệt đối không xịt nước lên cánh hoa và đặt nơi thoáng mát 20–28°C nhé!\n\n[SUGGESTED_FLOWERS: 13, 47]";
+    }
+    if (norm.includes("cam tu cau")) {
+      return "Cẩm Tú Cầu rất ưa ẩm: bạn hãy phun sương nhẹ lên tán hoa mỗi ngày, cắt vát gốc và thay nước sạch thường xuyên để hoa căng mọng lâu nhé!\n\n[SUGGESTED_FLOWERS: 10, 28]";
+    }
+    return "Mẹo giữ hoa tươi lâu 5–7 ngày: cắt vát gốc 45° dưới vòi nước chảy, tuốt sạch phần lá ngập dưới nước, thay nước sạch mỗi ngày và tránh đặt hoa dưới nắng gắt hoặc luồng gió điều hòa nhé!\n\n[SUGGESTED_FLOWERS: 1, 21]";
+  }
+
+  // 3. Phân tích ngân sách (dưới 400k, tầm 500k, 1 triệu, rẻ nhất, cao cấp...)
+  let maxBudget = null;
+  let targetBudget = null;
+  let sortMode = null;
+
+  const underMatch = norm.match(/(?:duoi|khong qua|toi da|<=?)\s*(\d+(?:[.,]\d+)?)\s*(k|nghin|ngan|tr|trieu)?/);
+  const trMatch = norm.match(/(\d+(?:[.,]\d+)?)\s*(tr|trieu)/);
+  const kMatch = norm.match(/(\d{3,4})\s*(k|nghin|ngan)\b/);
+
+  const parseAmount = (numStr, unit) => {
+    const val = parseFloat(numStr.replace(",", "."));
+    if (isNaN(val)) return null;
+    if (unit && (unit.startsWith("tr"))) return val * 1000000;
+    if (unit && (unit === "k" || unit.startsWith("ng"))) return val * 1000;
+    return val < 20 ? val * 1000000 : val < 5000 ? val * 1000 : val;
+  };
+
+  if (underMatch) {
+    maxBudget = parseAmount(underMatch[1], underMatch[2] || "k");
+  } else if (trMatch) {
+    targetBudget = parseAmount(trMatch[1], trMatch[2]);
+  } else if (kMatch) {
+    targetBudget = parseAmount(kMatch[1], kMatch[2]);
+  }
+
+  if (/(re nhat|gia re|tiet kiem|sinh vien|binh dan)/.test(norm)) sortMode = "cheapest";
+  else if (/(dat nhat|cao cap|sang trong nhat|vip|khong lo)/.test(norm)) sortMode = "luxury";
+
+  // 4. Chấm điểm toàn bộ 50 mẫu hoa thật trong FLOWERS_DATA theo loài hoa, màu sắc, dịp, người nhận
+  const tokens = [
+    { kw: ["99 bong", "99 hoa"], field: "name", weight: 14 },
+    { kw: ["tulip"], field: "all", weight: 12 },
+    { kw: ["huong duong", "sunflower"], field: "all", weight: 12 },
+    { kw: ["cam tu cau"], field: "all", weight: 12 },
+    { kw: ["lan ho diep", "ho diep"], field: "all", weight: 12 },
+    { kw: ["cuc mau don"], field: "all", weight: 12 },
+    { kw: ["baby"], field: "all", weight: 11 },
+    { kw: ["dong tien"], field: "all", weight: 11 },
+    { kw: ["cam chuong"], field: "all", weight: 11 },
+    { kw: ["cuc tana"], field: "all", weight: 12 },
+    { kw: ["cuc trang"], field: "all", weight: 11 },
+    { kw: ["juliet"], field: "all", weight: 12 },
+    { kw: ["hong do"], field: "all", weight: 11 },
+    { kw: ["hong trang"], field: "all", weight: 11 },
+    { kw: ["hong xanh"], field: "all", weight: 12 },
+    { kw: ["hong vang"], field: "all", weight: 11 },
+    { kw: ["hong kem", "pastel"], field: "all", weight: 10 },
+    { kw: ["trai cay"], field: "all", weight: 12 },
+    { kw: ["hop mica", "mica"], field: "all", weight: 12 },
+    { kw: ["thuyen hoa"], field: "all", weight: 12 },
+    { kw: ["binh gom"], field: "all", weight: 12 },
+    { kw: ["gau cu nhan", "gau bong"], field: "all", weight: 12 },
+    { kw: ["socola", "trai tim"], field: "all", weight: 10 },
+    { kw: ["hong"], field: "all", weight: 5 },
+    { kw: ["lan"], field: "all", weight: 6 },
+    { kw: ["cuc"], field: "all", weight: 6 },
+    // Màu sắc
+    { kw: ["mau xanh", "xanh bien", "hoa xanh"], matchText: "xanh bien", field: "color", weight: 12 },
+    { kw: ["mau xanh", "hoa xanh"], matchText: "hong xanh", field: "name", weight: 12 },
+    { kw: ["mau tim", "hoa tim"], matchText: "tim", field: "color", weight: 10 },
+    { kw: ["mau vang", "hoa vang"], matchText: "vang", field: "color", weight: 9 },
+    { kw: ["mau trang", "hoa trang"], matchText: "trang", field: "color", weight: 9 },
+    { kw: ["mau cam", "hoa cam"], matchText: "cam", field: "color", weight: 9 },
+    { kw: ["mau do", "hoa do"], matchText: "do", field: "color", weight: 9 },
+    { kw: ["mau hong", "phan"], matchText: "hong", field: "color", weight: 8 },
+    // Dịp tặng & người nhận
+    { kw: ["sinh nhat"], matchText: "sinh nhat", field: "occasion", weight: 8 },
+    { kw: ["khai truong", "tai loc", "tan gia", "khanh thanh"], matchText: "khai truong", field: "occasion", weight: 10 },
+    { kw: ["tot nghiep", "ra truong", "cu nhan"], matchText: "tot nghiep", field: "occasion", weight: 10 },
+    { kw: ["chia buon", "tang le", "vieng", "dam ma"], matchText: "chia buon", field: "occasion", weight: 11 },
+    { kw: ["tinh yeu", "to tinh", "ky niem", "valentine", "14/2"], matchText: "tinh yeu", field: "occasion", weight: 9 },
+    { kw: ["tang me", "cho me", "20/10", "8/3", "phu nu", "ngay cua me"], matchText: "me", field: "audience", weight: 10 },
+    { kw: ["tang vo", "cho vo"], matchText: "vo", field: "audience", weight: 9 },
+    { kw: ["ban gai", "nguoi yeu", "crush"], matchText: "ban gai", field: "audience", weight: 8 },
+    { kw: ["sep", "doi tac", "khach hang", "giam doc"], matchText: "sep", field: "audience", weight: 9 },
+    { kw: ["thay co", "20/11", "tri an", "co giao", "thay giao"], matchText: "me", field: "audience", weight: 8 },
+    { kw: ["ban than", "dong nghiep"], matchText: "ban", field: "audience", weight: 7 },
+  ];
+
+  const candidates = FLOWERS_DATA.map((f) => {
+    const fName = normalizeVietnamese(f.name);
+    const fMain = normalizeVietnamese(f.main_flowers);
+    const fColor = normalizeVietnamese(f.color_tone);
+    const fOcc = normalizeVietnamese(f.occasion);
+    const fAud = normalizeVietnamese(f.target_audience);
+    const fAll = `${fName} ${fMain} ${fColor} ${fOcc} ${fAud} ${normalizeVietnamese(f.description)}`;
+
+    let score = 0;
+    for (const rule of tokens) {
+      if (rule.kw.some((k) => norm.includes(k))) {
+        const needle = rule.matchText || rule.kw[0];
+        if (rule.field === "name" && fName.includes(needle)) score += rule.weight;
+        else if (rule.field === "color" && (fColor.includes(needle) || fName.includes(needle))) score += rule.weight;
+        else if (rule.field === "occasion" && fOcc.includes(needle)) score += rule.weight;
+        else if (rule.field === "audience" && (fAud.includes(needle) || fAll.includes(needle))) score += rule.weight;
+        else if (rule.field === "all" && (fName.includes(needle) || fMain.includes(needle))) score += rule.weight;
+      }
+    }
+
+    // Tránh gợi ý hoa chia buồn trừ khi khách hỏi chia buồn/cúc trắng
+    if (fOcc.includes("chia buon") && !/(chia buon|vieng|tang le|cuc trang|dam ma)/.test(norm)) {
+      score -= 20;
+    }
+
+    // Điểm phù hợp ngân sách
+    if (maxBudget !== null) {
+      if (f.price <= maxBudget) score += 10;
+      else score -= 12;
+    } else if (targetBudget !== null) {
+      const diff = Math.abs(f.price - targetBudget);
+      if (diff <= 100000) score += 9;
+      else if (diff <= 200000) score += 5;
+      else score -= 3;
+    }
+
+    return { flower: f, score };
+  });
+
+  if (sortMode === "cheapest") {
+    candidates.sort((a, b) => (b.score !== a.score && Math.max(a.score, b.score) > 0 ? b.score - a.score : a.flower.price - b.flower.price));
+  } else if (sortMode === "luxury") {
+    candidates.sort((a, b) => (b.score !== a.score && Math.max(a.score, b.score) > 0 ? b.score - a.score : b.flower.price - a.flower.price));
+  } else {
+    candidates.sort((a, b) => b.score - a.score || a.flower.id - b.flower.id);
+  }
+
+  let picks = candidates.filter((c) => c.score > 0).slice(0, 2).map((c) => c.flower);
+  if (picks.length === 0) {
+    if (maxBudget !== null) {
+      picks = [...FLOWERS_DATA]
+        .filter((f) => !normalizeVietnamese(f.occasion).includes("chia buon") && f.price <= maxBudget)
+        .sort((a, b) => b.price - a.price)
+        .slice(0, 2);
+    }
+    if (picks.length === 0) {
+      picks = [FLOWERS_DATA[0], FLOWERS_DATA[2]];
+    }
+  }
+
+  const p1 = picks[0];
+  const p2 = picks[1];
+  const idsStr = picks.map((p) => p.id).join(", ");
+
+  // 5. Trả lời đúng trọng tâm câu hỏi (hỏi giá / hỏi ý nghĩa / hỏi ngân sách / hỏi tặng ai)
+  if (/(gia bao nhieu|bao nhieu tien|gia sao|may tien)/.test(norm)) {
+    const priceDesc = p2
+      ? `${p1.name} hiện có giá ${Number(p1.price).toLocaleString("vi-VN")}đ, ngoài ra bạn có thể tham khảo thêm ${p2.name} (${Number(p2.price).toLocaleString("vi-VN")}đ).`
+      : `${p1.name} hiện có giá ${Number(p1.price).toLocaleString("vi-VN")}đ tại Smart Flower.`;
+    return `${priceDesc} Tất cả đều được tặng kèm thiệp thiết kế và giao hỏa tốc 60 phút!\n\n[SUGGESTED_FLOWERS: ${idsStr}]`;
+  }
+
+  if (/(y nghia|tuong trung|bieu tuong)/.test(norm)) {
+    return `${p1.name} mang thông điệp tinh tế: "${p1.meaning}". Smart Flower gợi ý bạn các mẫu hoa tươi Đà Lạt tiêu biểu ngay bên dưới nhé!\n\n[SUGGESTED_FLOWERS: ${idsStr}]`;
+  }
+
+  if (maxBudget !== null) {
+    return `Trong tầm giá dưới ${Number(maxBudget).toLocaleString("vi-VN")}đ, Smart Flower tuyển chọn cho bạn ${p1.name}${p2 ? ` và ${p2.name}` : ""} — vừa tươi đẹp sang trọng vừa cực kỳ hợp ngân sách!\n\n[SUGGESTED_FLOWERS: ${idsStr}]`;
+  }
+
+  if (/(tang me|cho me|20\/10|8\/3|phu nu)/.test(norm)) {
+    return `Tặng Mẹ và những người phụ nữ yêu thương, bạn nên chọn ${p1.name}${p2 ? ` hoặc ${p2.name}` : ""} — tôn vinh nét đẹp đằm thắm, lòng biết ơn và lời chúc sức khỏe bình an!\n\n[SUGGESTED_FLOWERS: ${idsStr}]`;
+  }
+
+  return `Dựa trên mong muốn của bạn, Florist AI gợi ý ${p1.name}${p2 ? ` và ${p2.name}` : ""} — mang ý nghĩa "${p1.meaning}". Bạn bấm xem hoặc thêm thẳng vào giỏ hàng bên dưới nhé!\n\n[SUGGESTED_FLOWERS: ${idsStr}]`;
 }
 
 async function handleChat(body, env) {
@@ -518,7 +725,7 @@ QUY TẮC:
 2. Bám sát chính xác dịp tặng, tên người nhận và phong cách cảm xúc khách yêu cầu.
 3. KHÔNG dùng dấu ** hay ##. TUYỆT ĐỐI KHÔNG gắn thẻ [SUGGESTED_FLOWERS].`;
       const cardPrompt = `Hãy viết 2 mẫu lời chúc thiệp tặng hoa cho dịp "${params.occasion}", người nhận là "${params.recipient}", theo phong cách "${params.tone}".`;
-      const aiCard = await callGemini(apiKey, cardSystemPrompt, [{ text: cardPrompt }], 420, 0.75);
+      const aiCard = await callGemini(apiKey, cardSystemPrompt, [{ text: cardPrompt }], 600, 0.75);
       if (aiCard) {
         return aiCard.replace(/\[SUGGESTED_FLOWERS:\s*[\d,\s]+\]/g, "").trim();
       }
@@ -567,53 +774,37 @@ ${catalog}`;
         { inline_data: { mime_type: mimeType, data: b64Data } },
         { text: "Hãy nhận diện chính xác loài hoa trong ảnh này, nêu ý nghĩa biểu trưng, mẹo chăm sóc ngắn và chọn 2 mẫu hoa giống nhất của shop." },
       ];
-      const aiVision = await callGemini(apiKey, visionSystemPrompt, parts, 320, 0.25);
+      const aiVision = await callGemini(apiKey, visionSystemPrompt, parts, 512, 0.25);
       if (aiVision) return aiVision;
     }
 
     return identifyFlowerLocal(imageMeta);
   }
 
-  // 4. PHẢN HỒI SIÊU TỐC CHO CHAT TƯ VẤN HOA THƯỜNG GẶP
-  if (["chào", "hello", "hi shop", "alo", "bắt đầu"].some((w) => lower.includes(w))) {
-    return "Chào bạn! Mình là Florist AI - Trợ lý hoa tươi thông minh của Smart Flower. Bạn đang tìm hoa cho dịp sinh nhật, kỷ niệm, khai trương hay cần nhận diện hoa cứ nhắn mình nhé!";
-  }
-  if (lower.includes("sinh nhật") && (lower.includes("bạn gái") || lower.includes("người yêu") || lower.includes("500"))) {
-    return "Gợi ý bạn bó hoa hồng pastel dịu dàng hoặc tulip ngọt ngào, tượng trưng cho tình yêu chân thành và nét đẹp rạng rỡ.\n\n[SUGGESTED_FLOWERS: 1, 6]";
-  }
-  if (lower.includes("khai trương") || lower.includes("tài lộc")) {
-    return "Chúc mừng ngày khai trương hồng phát! Kệ hoa hướng dương rực rỡ kết hợp lan hồ điệp mang thông điệp thịnh vượng và may mắn tài lộc.\n\n[SUGGESTED_FLOWERS: 11, 14]";
-  }
-  if (lower.includes("tốt nghiệp")) {
-    return "Chúc mừng lễ tốt nghiệp rực rỡ! Bó hoa hướng dương ngập tràn ánh dương và hy vọng tương lai là món quà ý nghĩa nhất.\n\n[SUGGESTED_FLOWERS: 31, 39]";
-  }
-  if (lower.includes("chia buồn") || lower.includes("viếng")) {
-    return "Smart Flower xin gửi lời chia buồn sâu sắc. Kệ hoa lan trắng trang nghiêm, thanh khiết sẽ thay lời tiễn biệt và tiếc thương vô hạn.\n\n[SUGGESTED_FLOWERS: 49, 42]";
-  }
-  if (lower.includes("tình yêu") || lower.includes("tỏ tình") || lower.includes("kỷ niệm") || lower.includes("hồng đỏ")) {
-    return "Gợi ý bạn bó hoa hồng đỏ Ecuador quyến rũ hoặc hồng Juliet cam đào lãng mạn, gửi trọn nhịp đập yêu thương chân thành nhất.\n\n[SUGGESTED_FLOWERS: 21, 22]";
+  // 4. PHẢN HỒI SIÊU TỐC CHO LỜI CHÀO & CÁC NÚT GỢI Ý NHANH
+  if (["chào", "hello", "hi shop", "alo", "bắt đầu"].some((w) => lower === w || lower.startsWith(w + " ") || lower.includes("xin chào"))) {
+    return "Chào bạn! Mình là Florist AI - Trợ lý hoa tươi thông minh của Smart Flower. Bạn đang tìm hoa cho dịp sinh nhật, kỷ niệm, khai trương, hỏi ý nghĩa loài hoa hay cần nhận diện hoa qua ảnh cứ nhắn mình nhé!";
   }
 
-  // 5. GỌI GEMINI TƯ VẤN TỰ DO (nếu có API key)
+  // 5. ƯU TIÊN GỌI GOOGLE GEMINI TƯ VẤN TỰ DO (nếu đã cấu hình GEMINI_API_KEY)
   if (apiKey) {
-    const catalog = FLOWERS_DATA.slice(0, 40)
-      .map((f) => `ID:${f.id}|${f.name}|${f.occasion}|${f.meaning}`)
-      .join("\n");
+    const catalog = FLOWERS_DATA.map((f) => `ID:${f.id}|${f.name}|${Number(f.price).toLocaleString("vi-VN")}đ|${f.occasion}|${f.color_tone}|${f.meaning}`).join("\n");
 
-    const systemPrompt = `Bạn là "Florist AI" - Chuyên gia tư vấn hoa tươi của tiệm hoa "Smart Flower".
+    const systemPrompt = `Bạn là "Florist AI" - Chuyên gia tư vấn hoa tươi thông minh của tiệm hoa "Smart Flower" (Cơ sở 1: Đường Z115, TP. Thái Nguyên; Cơ sở 2: 86 Nguyễn Trãi, Hà Nội; giao hỏa tốc 60 phút, thanh toán VietQR/COD).
 QUY TẮC:
-1. Trả lời ngắn gọn (1-2 câu, dưới 45 từ), ngọt ngào, tinh tế, sang trọng.
-2. KHÔNG dùng dấu ** hay ##, KHÔNG ghi ID hay giá tiền trong lời dẫn.
-3. Ở dòng cuối cùng bắt buộc ghi: [SUGGESTED_FLOWERS: id1, id2]
+1. Trả lời tự nhiên, thân thiện, đúng trọng tâm câu hỏi khách (2-3 câu ngắn gọn, súc tích).
+2. KHÔNG dùng dấu ** hay ##, KHÔNG ghi chữ "ID" trong lời dẫn.
+3. Nếu khách hỏi tư vấn/chọn hoa/giá/ý nghĩa loài hoa, ở dòng cuối cùng bắt buộc ghi 2 mã hoa phù hợp nhất từ danh sách shop: [SUGGESTED_FLOWERS: id1, id2]
 
-DANH SÁCH HOA CỦA SHOP:
+DANH SÁCH 50 MẪU HOA CỦA SHOP:
 ${catalog}`;
 
-    const aiReply = await callGemini(apiKey, systemPrompt, [{ text: userMessage || "Tư vấn chọn hoa tươi" }], 180, 0.35);
+    const aiReply = await callGemini(apiKey, systemPrompt, [{ text: userMessage || "Tư vấn chọn hoa tươi" }], 512, 0.35);
     if (aiReply) return aiReply;
   }
 
-  return "Smart Flower xin gợi ý bạn những bó hoa tươi Đà Lạt tinh tuyển được yêu thích nhất hôm nay tại tiệm.\n\n[SUGGESTED_FLOWERS: 1, 3]";
+  // 6. BỘ TƯ VẤN THÔNG MINH TRA CỨU TRỰC TIẾP 50 MẪU HOA (khi chưa cài key hoặc Gemini quá tải)
+  return smartCatalogChatFallback(userMessage);
 }
 
 export async function onRequest(context) {

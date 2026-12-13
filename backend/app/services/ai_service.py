@@ -45,7 +45,7 @@ def normalize_vi(text: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFD", s) if unicodedata.category(c) != "Mn")
 
 
-def call_gemini(system_prompt: str, parts: list, max_tokens: int = 240, temperature: float = 0.35) -> Optional[str]:
+def call_gemini(system_prompt: str, parts: list, max_tokens: int = 512, temperature: float = 0.35) -> Optional[str]:
     if not API_KEY:
         return None
     payload = {
@@ -56,17 +56,20 @@ def call_gemini(system_prompt: str, parts: list, max_tokens: int = 240, temperat
             "temperature": temperature,
         },
     }
-    for model in ("gemini-2.5-flash-lite", "gemini-2.0-flash"):
+    for model in ("gemini-flash-lite-latest", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-flash-latest"):
         try:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={API_KEY}"
-            res = requests.post(url, json=payload, verify=False, timeout=12)
+            res = requests.post(url, json=payload, verify=False, timeout=15)
             if res.status_code != 200:
                 continue
             data = res.json()
             candidates = data.get("candidates") or []
             if candidates:
-                raw_reply = candidates[0]["content"]["parts"][0]["text"]
-                return clean_markdown_and_format(raw_reply)
+                res_parts = candidates[0].get("content", {}).get("parts", [])
+                text_chunks = [p.get("text", "") for p in res_parts if not p.get("thought") and isinstance(p.get("text"), str)]
+                raw_reply = "".join(text_chunks).strip()
+                if raw_reply:
+                    return clean_markdown_and_format(raw_reply)
         except Exception:
             continue
     return None
@@ -303,7 +306,7 @@ def generate_chat_response(
             f'Hãy viết 2 mẫu lời chúc thiệp tặng hoa cho dịp "{params["occasion"]}", '
             f'người nhận là "{params["recipient"]}", theo phong cách "{params["tone"]}".'
         )
-        ai_card = call_gemini(card_sys, [{"text": card_prompt}], max_tokens=420, temperature=0.75)
+        ai_card = call_gemini(card_sys, [{"text": card_prompt}], max_tokens=600, temperature=0.75)
         if ai_card:
             return re.sub(r"\[SUGGESTED_FLOWERS:\s*[\d,\s]+\]", "", ai_card).strip()
         return generate_greeting_card_local(params)
@@ -347,31 +350,39 @@ def generate_chat_response(
                     {"inline_data": {"mime_type": mime_type, "data": b64_str}},
                     {"text": "Hãy nhận diện chính xác loài hoa trong ảnh này, nêu ý nghĩa biểu trưng, mẹo chăm sóc ngắn và chọn 2 mẫu hoa giống nhất của shop."},
                 ]
-                ai_vision = call_gemini(vision_sys, parts, max_tokens=320, temperature=0.25)
+                ai_vision = call_gemini(vision_sys, parts, max_tokens=512, temperature=0.25)
                 if ai_vision:
                     return ai_vision
             except Exception:
                 pass
         return identify_flower_local(image_meta)
 
-    # 4. Phản hồi siêu tốc cho câu hỏi phổ biến khi chat tư vấn
-    if any(w in user_msg_clean for w in ["chào", "hello", "hi shop", "alo", "bắt đầu"]):
-        return "Chào bạn! Mình là Florist AI - Trợ lý hoa tươi thông minh của Smart Flower 🌸 Bạn đang tìm hoa cho dịp sinh nhật, kỷ niệm, khai trương hay cần nhận diện hoa cứ nhắn mình nhé!"
-    if "sinh nhật" in user_msg_clean and ("bạn gái" in user_msg_clean or "người yêu" in user_msg_clean or "500" in user_msg_clean):
-        return "Gợi ý bạn bó hoa hồng pastel dịu dàng hoặc tulip ngọt ngào, tượng trưng cho tình yêu chân thành và nét đẹp rạng rỡ của bạn gái 🌸\n\n[SUGGESTED_FLOWERS: 1, 6]"
-    if "khai trương" in user_msg_clean or "tài lộc" in user_msg_clean:
-        return "Chúc mừng ngày khai trương hồng phát! Kệ hoa hướng dương rực rỡ kết hợp lan hồ điệp mang thông điệp thịnh vượng và may mắn tài lộc cho gia chủ 🎉\n\n[SUGGESTED_FLOWERS: 11, 14]"
-    if "tốt nghiệp" in user_msg_clean:
-        return "Chúc mừng lễ tốt nghiệp rực rỡ! Bó hoa hướng dương ngập tràn ánh dương và hy vọng tương lai là món quà ý nghĩa nhất gửi trao bạn thân 🎓\n\n[SUGGESTED_FLOWERS: 31, 39]"
-    if "chia buồn" in user_msg_clean or "viếng" in user_msg_clean:
-        return "Smart Flower xin gửi lời chia buồn sâu sắc. Kệ hoa lan trắng trang nghiêm, thanh khiết sẽ thay lời tiễn biệt và tiếc thương vô hạn 🕊️\n\n[SUGGESTED_FLOWERS: 49, 42]"
+    # 4. Lời chào nhanh
+    if any(user_msg_clean == w or user_msg_clean.startswith(w + " ") or "xin chào" in user_msg_clean for w in ["chào", "hello", "hi shop", "alo", "bắt đầu"]):
+        return "Chào bạn! Mình là Florist AI - Trợ lý hoa tươi thông minh của Smart Flower 🌸 Bạn đang tìm hoa cho dịp sinh nhật, kỷ niệm, khai trương, hỏi ý nghĩa loài hoa hay cần nhận diện hoa cứ nhắn mình nhé!"
 
-    # 5. Gọi Gemini tư vấn tự do
+    # 5. Gọi Gemini tư vấn tự do với đầy đủ 50 mẫu hoa
     flowers = db.query(Flower).filter(Flower.stock_quantity > 0).all()
-    catalog_text = "\n".join([f"ID:{f.id}|{f.name}|{f.occasion}|{f.meaning}" for f in flowers])
+    catalog_text = "\n".join([f"ID:{f.id}|{f.name}|{f.price:,.0f}đ|{f.occasion}|{f.color_tone}|{f.meaning}" for f in flowers])
     system_prompt = SYSTEM_PROMPT_TEMPLATE.format(flower_catalog=catalog_text)
-    ai_reply = call_gemini(system_prompt, [{"text": user_message or "Tư vấn hoa"}], max_tokens=180, temperature=0.35)
+    ai_reply = call_gemini(system_prompt, [{"text": user_message or "Tư vấn hoa"}], max_tokens=512, temperature=0.35)
     if ai_reply:
         return ai_reply
 
-    return "Smart Flower xin gợi ý bạn những bó hoa tươi Đà Lạt tinh tuyển được yêu thích nhất hôm nay tại tiệm 🌸\n\n[SUGGESTED_FLOWERS: 1, 3]"
+    # 6. Fallback thông minh theo dữ liệu thật trong DB nếu mất mạng / quá tải
+    norm = normalize_vi(user_message)
+    if any(k in norm for k in ("giao hang", "giao hoa", "ship", "bao lau")):
+        return "Smart Flower giao hoa hỏa tốc 60 phút nội thành, chụp ảnh trước khi gửi và bảo hành hoa tươi 3 ngày 🌸"
+    if any(k in norm for k in ("dia chi", "o dau", "gio mo cua", "hotline")):
+        return "Smart Flower có Cơ sở 1 tại Đường Z115, TP. Thái Nguyên và Cơ sở 2 tại 86 Nguyễn Trãi, Hà Nội (07:00 – 22:00). Hotline: 1900 6868 – 0988 123 456."
+    scored = []
+    for f in flowers:
+        blob = normalize_vi(f"{f.name} {f.main_flowers} {f.color_tone} {f.occasion} {f.target_audience}")
+        s = sum(3 for tok in norm.split() if len(tok) >= 2 and tok in blob)
+        if "chia buon" in normalize_vi(f.occasion or "") and not any(k in norm for k in ("chia buon", "vieng", "tang le", "cuc trang")):
+            s -= 10
+        scored.append((s, f))
+    scored.sort(key=lambda x: (-x[0], x[1].id))
+    picks = [f for s, f in scored if s > 0][:2] or flowers[:2]
+    ids_str = ", ".join(str(p.id) for p in picks)
+    return f"Florist AI gợi ý bạn {picks[0].name}" + (f" và {picks[1].name}" if len(picks) > 1 else "") + f" — mang ý nghĩa \"{picks[0].meaning}\" 🌸\n\n[SUGGESTED_FLOWERS: {ids_str}]"
