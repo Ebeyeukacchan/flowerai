@@ -1,5 +1,5 @@
 from typing import Optional
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -12,6 +12,7 @@ from app.services.auth_service import (
     serialize_user,
     verify_password,
 )
+from app.services.security_utils import check_rate_limit, get_client_ip
 
 router = APIRouter(prefix="/api/auth", tags=["Xác thực & Phân quyền"])
 
@@ -31,7 +32,8 @@ class LoginRequest(BaseModel):
 
 
 @router.post("/register")
-def register_customer(req: RegisterRequest, db: Session = Depends(get_db)):
+def register_customer(req: RegisterRequest, request: Request, db: Session = Depends(get_db)):
+    check_rate_limit("auth_register", get_client_ip(request), max_requests=15, window_seconds=60)
     email = req.email.strip().lower()
     full_name = req.full_name.strip()
 
@@ -66,7 +68,8 @@ def register_customer(req: RegisterRequest, db: Session = Depends(get_db)):
 
 
 @router.post("/login")
-def login(req: LoginRequest, db: Session = Depends(get_db)):
+def login(req: LoginRequest, request: Request, db: Session = Depends(get_db)):
+    check_rate_limit("auth_login", get_client_ip(request), max_requests=20, window_seconds=60)
     email = req.email.strip().lower()
     user = db.query(User).filter(User.email == email).first()
     if not user or not verify_password(req.password, user.password_hash):

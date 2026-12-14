@@ -1,11 +1,27 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
+
 from app.database import Base, SessionLocal, engine
 from app.routers import auth, chat, flowers, orders
 from app.services.auth_service import seed_default_accounts
 
-# Tự động tạo bảng Database nếu chưa có (users, flowers, orders, order_items)
+
+def _run_lightweight_migrations() -> None:
+    """Bổ sung cột mới (is_active, stock_deducted) cho SQLite cũ nếu chưa tồn tại."""
+    with engine.begin() as conn:
+        flower_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(flowers)")).fetchall()}
+        if "is_active" not in flower_cols:
+            conn.execute(text("ALTER TABLE flowers ADD COLUMN is_active BOOLEAN NOT NULL DEFAULT 1"))
+
+        order_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(orders)")).fetchall()}
+        if "stock_deducted" not in order_cols:
+            conn.execute(text("ALTER TABLE orders ADD COLUMN stock_deducted BOOLEAN NOT NULL DEFAULT 0"))
+
+
+# Tự động tạo bảng Database nếu chưa có (users, flowers, orders, order_items, staff_handovers)
 Base.metadata.create_all(bind=engine)
+_run_lightweight_migrations()
 
 # Khởi tạo sẵn tài khoản Admin & Khách hàng mẫu nếu chưa có
 with SessionLocal() as db:
@@ -13,8 +29,8 @@ with SessionLocal() as db:
 
 app = FastAPI(
     title="Smart Flower Shop API",
-    description="Hệ thống bán hoa tươi thông minh ứng dụng AI Chatbot & Phân quyền",
-    version="1.1.0",
+    description="Hệ thống bán hoa tươi thông minh ứng dụng AI Agent (Function Calling) & Phân quyền",
+    version="1.2.0",
 )
 
 # Cấu hình CORS để cho phép Frontend kết nối

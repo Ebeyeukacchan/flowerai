@@ -219,8 +219,24 @@ export default function App() {
     }
   };
 
-  // State Admin
+  // State Admin (Đơn hàng, CRUD Sản phẩm, Biểu đồ thống kê PI 3.1)
   const [adminOrders, setAdminOrders] = useState([]);
+  const [adminTab, setAdminTab] = useState("orders"); // "orders" | "products" | "charts"
+  const [adminProducts, setAdminProducts] = useState([]);
+  const [adminStats, setAdminStats] = useState(null);
+  const [statsDays, setStatsDays] = useState(14);
+  const [editingProductId, setEditingProductId] = useState(null);
+  const [productForm, setProductForm] = useState({
+    name: "",
+    price: "",
+    stock_quantity: "10",
+    image_url: "/flowers/flower_01.jpg",
+    occasion: "Sinh nhật",
+    color_tone: "Hồng Pastel",
+    description: "",
+  });
+  const [productFormError, setProductFormError] = useState("");
+  const [isSavingProduct, setIsSavingProduct] = useState(false);
   
   // State Form Đặt hàng
   const [isCheckoutStep, setIsCheckoutStep] = useState(false);
@@ -281,12 +297,16 @@ export default function App() {
     }
   };
 
-  // 1. Tải danh sách hoa
-  useEffect(() => {
+  // 1. Tải danh sách hoa đang mở bán cho trang khách
+  const fetchStoreFlowers = () => {
     fetch(`${BACKEND_URL}/api/flowers/`)
       .then(res => res.json())
-      .then(data => setFlowers(data))
+      .then(data => setFlowers(Array.isArray(data) ? data : []))
       .catch(err => console.error("Lỗi tải hoa:", err));
+  };
+
+  useEffect(() => {
+    fetchStoreFlowers();
   }, []);
 
   // 1b. Khôi phục phiên đăng nhập từ localStorage
@@ -432,6 +452,127 @@ export default function App() {
       .finally(() => setIsLoadingMyOrders(false));
   };
 
+  const fetchAdminProducts = () => {
+    if (!authToken || authUser?.role !== "admin") return;
+    fetch(`${BACKEND_URL}/api/flowers/admin/all`, {
+      headers: { Authorization: `Bearer ${authToken}` }
+    })
+      .then(res => (res.ok ? res.json() : []))
+      .then(data => setAdminProducts(Array.isArray(data) ? data : []))
+      .catch(err => console.error("Lỗi tải danh sách sản phẩm quản trị:", err));
+  };
+
+  const fetchAdminStats = (days = statsDays) => {
+    if (!authToken || authUser?.role !== "admin") return;
+    fetch(`${BACKEND_URL}/api/orders/stats?days=${days}`, {
+      headers: { Authorization: `Bearer ${authToken}` }
+    })
+      .then(res => (res.ok ? res.json() : null))
+      .then(data => setAdminStats(data))
+      .catch(err => console.error("Lỗi tải thống kê:", err));
+  };
+
+  const resetProductForm = () => {
+    setEditingProductId(null);
+    setProductForm({
+      name: "",
+      price: "",
+      stock_quantity: "10",
+      image_url: "/flowers/flower_01.jpg",
+      occasion: "Sinh nhật",
+      color_tone: "Hồng Pastel",
+      description: "",
+    });
+    setProductFormError("");
+  };
+
+  const handleSaveProduct = async (e) => {
+    e.preventDefault();
+    setProductFormError("");
+    const priceNum = Number(productForm.price);
+    const stockNum = Number(productForm.stock_quantity);
+    if (!productForm.name.trim()) {
+      setProductFormError("Tên sản phẩm hoa không được để trống.");
+      return;
+    }
+    if (isNaN(priceNum) || priceNum <= 0) {
+      setProductFormError("Giá bán phải là số lớn hơn 0.");
+      return;
+    }
+    if (isNaN(stockNum) || stockNum < 0) {
+      setProductFormError("Số lượng tồn kho phải lớn hơn hoặc bằng 0.");
+      return;
+    }
+
+    setIsSavingProduct(true);
+    try {
+      const endpoint = editingProductId
+        ? `${BACKEND_URL}/api/flowers/${editingProductId}`
+        : `${BACKEND_URL}/api/flowers/`;
+      const method = editingProductId ? "PUT" : "POST";
+      const res = await fetch(endpoint, {
+        method,
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${authToken}`,
+        },
+        body: JSON.stringify({
+          name: productForm.name.trim(),
+          price: priceNum,
+          stock_quantity: Math.floor(stockNum),
+          image_url: (productForm.image_url || "/flowers/flower_01.jpg").trim(),
+          occasion: productForm.occasion,
+          color_tone: productForm.color_tone.trim(),
+          description: productForm.description.trim(),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setProductFormError(data.detail || "Không thể lưu sản phẩm hoa.");
+        return;
+      }
+      resetProductForm();
+      fetchAdminProducts();
+      fetchStoreFlowers();
+    } catch {
+      setProductFormError("Lỗi kết nối máy chủ khi lưu sản phẩm.");
+    } finally {
+      setIsSavingProduct(false);
+    }
+  };
+
+  const handleToggleProductActive = async (product) => {
+    try {
+      if (product.is_active !== false) {
+        const res = await fetch(`${BACKEND_URL}/api/flowers/${product.id}`, {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${authToken}` },
+        });
+        if (!res.ok) {
+          alert("Không thể ẩn sản phẩm này!");
+          return;
+        }
+      } else {
+        const res = await fetch(`${BACKEND_URL}/api/flowers/${product.id}`, {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${authToken}`,
+          },
+          body: JSON.stringify({ is_active: true }),
+        });
+        if (!res.ok) {
+          alert("Không thể khôi phục sản phẩm này!");
+          return;
+        }
+      }
+      fetchAdminProducts();
+      fetchStoreFlowers();
+    } catch {
+      alert("Lỗi kết nối khi cập nhật trạng thái sản phẩm!");
+    }
+  };
+
   useEffect(() => {
     if (viewMode === "admin") {
       if (authUser?.role !== "admin") {
@@ -439,6 +580,8 @@ export default function App() {
         openAuthModal("admin", "login");
       } else {
         fetchAdminOrders();
+        fetchAdminProducts();
+        fetchAdminStats(statsDays);
       }
     } else if (viewMode === "myOrders") {
       if (!authUser) {
@@ -448,9 +591,9 @@ export default function App() {
         fetchMyOrders();
       }
     }
-  }, [viewMode, authUser, authToken]);
+  }, [viewMode, authUser, authToken, statsDays]);
 
-  // 3. Đổi trạng thái đơn hàng (Admin)
+  // 3. Đổi trạng thái đơn hàng (Admin — tự động trừ/hoàn tồn kho & cập nhật thống kê)
   const handleUpdateStatus = async (orderId, newStatus) => {
     try {
       const res = await fetch(`${BACKEND_URL}/api/orders/${orderId}/status`, {
@@ -467,6 +610,9 @@ export default function App() {
         return;
       }
       fetchAdminOrders();
+      fetchAdminProducts();
+      fetchStoreFlowers();
+      fetchAdminStats(statsDays);
     } catch (err) {
       alert("Lỗi khi cập nhật trạng thái!");
     }
@@ -644,7 +790,10 @@ export default function App() {
       const imageMeta = imgToSend ? await analyzeFlowerImage(imgToSend, imgNameToSend) : null;
       const res = await fetch(`${BACKEND_URL}/api/chat/`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+        },
         body: JSON.stringify({ 
           mode: imgToSend ? "identify_flower" : "chat",
           message: userMsg.text,
@@ -734,7 +883,9 @@ export default function App() {
     setTrackerResult(null);
     try {
       const codeClean = trackerCode.trim().toUpperCase();
-      const res = await fetch(`${BACKEND_URL}/api/orders/track/${encodeURIComponent(codeClean)}`);
+      const res = await fetch(`${BACKEND_URL}/api/orders/track/${encodeURIComponent(codeClean)}`, {
+        headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
+      });
       if (res.ok) {
         const found = await res.json();
         setTrackerResult(found);
@@ -1389,7 +1540,7 @@ export default function App() {
           )}
         </main>
       ) : (
-        /* ADMIN VIEW (CHỈ QUẢN TRỊ VIÊN ĐÃ ĐĂNG NHẬP) */
+        /* ADMIN VIEW (CHỈ QUẢN TRỊ VIÊN ĐÃ ĐĂNG NHẬP — ĐƠN HÀNG + CRUD SẢN PHẨM + BIỂU ĐỒ PI 3.1) */
         <main className="container" style={{ padding: '40px 20px 80px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '22px', flexWrap: 'wrap', gap: '12px' }}>
             <div>
@@ -1397,18 +1548,25 @@ export default function App() {
                 Khu vực Quản trị viên • {authUser?.email}
               </div>
               <h1 style={{ fontSize: '30px', color: '#7c1f36', fontFamily: "'Playfair Display', serif" }}>
-                Bảng Quản Trị Đơn Hàng
+                Bảng Quản Trị Hệ Thống
               </h1>
-              <p style={{ color: '#64748b' }}>Theo dõi doanh thu và cập nhật tiến độ giao hoa cho khách hàng</p>
+              <p style={{ color: '#64748b' }}>Quản lý đơn hàng, danh mục sản phẩm hoa, tồn kho tự động và biểu đồ doanh thu</p>
             </div>
             <div style={{ display: 'flex', gap: '10px' }}>
               <button className="hero-btn-outline" onClick={() => setViewMode("shop")}>
                 <Store size={16} />
                 <span>Xem Cửa Hàng</span>
               </button>
-              <button className="hero-btn-primary" onClick={fetchAdminOrders}>
+              <button
+                className="hero-btn-primary"
+                onClick={() => {
+                  fetchAdminOrders();
+                  fetchAdminProducts();
+                  fetchAdminStats(statsDays);
+                }}
+              >
                 <RefreshCw size={15} />
-                <span>Làm mới danh sách</span>
+                <span>Làm mới dữ liệu</span>
               </button>
             </div>
           </div>
@@ -1420,9 +1578,9 @@ export default function App() {
               <div className="admin-stat-value">{adminOrders.length}</div>
             </div>
             <div className="admin-stat-card">
-              <div className="admin-stat-label">Tổng doanh thu</div>
+              <div className="admin-stat-label">Tổng doanh thu (không tính đơn hủy)</div>
               <div className="admin-stat-value" style={{ color: '#8f233d' }}>
-                {adminOrders.reduce((s, o) => s + (o.total_amount || 0), 0).toLocaleString('vi-VN')} đ
+                {adminOrders.filter(o => o.status !== 'Đã hủy').reduce((s, o) => s + (o.total_amount || 0), 0).toLocaleString('vi-VN')} đ
               </div>
             </div>
             <div className="admin-stat-card">
@@ -1433,88 +1591,414 @@ export default function App() {
             </div>
           </div>
 
-          {adminOrders.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '60px 0', background: 'white', borderRadius: '24px', border: '1px dashed #e2e8f0' }}>
-              <Clock size={48} color="#94a3b8" style={{ margin: '0 auto 12px' }} />
-              <p style={{ color: '#64748b', fontSize: '16px' }}>Chưa có đơn hàng nào được đặt</p>
-            </div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              {adminOrders.map(order => (
-                <div key={order.id} style={{ background: 'white', padding: '24px', borderRadius: '20px', boxShadow: '0 2px 12px rgba(0,0,0,0.04)', border: '1px solid #f1f5f9' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #f1f5f9', paddingBottom: '14px', marginBottom: '14px' }}>
-                    <div>
-                      <span style={{ fontSize: '18px', fontWeight: 'bold', color: '#be123c', marginRight: '12px' }}>
-                        {order.order_code}
-                      </span>
-                      <span style={{ fontSize: '13px', color: '#64748b' }}>
-                        {new Date(order.created_at).toLocaleString('vi-VN')}
-                      </span>
-                    </div>
-                    <div>
-                      <span style={{ 
-                        padding: '4px 14px', 
-                        borderRadius: '9999px', 
-                        fontSize: '13px', 
-                        fontWeight: 'bold',
-                        background: order.status === 'Đã hoàn thành' ? '#dcfce7' : (order.status === 'Đang giao hoa' ? '#fef9c3' : '#f1f5f9'),
-                        color: order.status === 'Đã hoàn thành' ? '#166534' : (order.status === 'Đang giao hoa' ? '#854d0e' : '#475569')
-                      }}>
-                        {order.status}
-                      </span>
-                    </div>
-                  </div>
+          {/* THANH CHUYỂN 3 TAB QUẢN TRỊ */}
+          <div style={{ display: 'flex', gap: '10px', marginBottom: '22px', flexWrap: 'wrap' }}>
+            {[
+              { id: 'orders', label: `📦 Quản Lý Đơn Hàng (${adminOrders.length})` },
+              { id: 'products', label: `🌸 Quản Lý Sản Phẩm (${adminProducts.filter(p => p.is_active !== false).length}/${adminProducts.length})` },
+              { id: 'charts', label: '📊 Biểu Đồ Doanh Thu & Top 5 Hoa' },
+            ].map(t => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setAdminTab(t.id)}
+                style={{
+                  padding: '10px 18px',
+                  borderRadius: '9999px',
+                  border: adminTab === t.id ? '1.5px solid #8f233d' : '1px solid #e2d8c8',
+                  background: adminTab === t.id ? '#8f233d' : '#ffffff',
+                  color: adminTab === t.id ? '#ffffff' : '#475569',
+                  fontWeight: '700',
+                  fontSize: '13.5px',
+                  cursor: 'pointer',
+                  transition: 'all 0.2s ease',
+                }}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px', marginBottom: '16px' }}>
-                    <div>
-                      <h4 style={{ fontSize: '13px', color: '#64748b', marginBottom: '4px' }}>Khách hàng & Nhận hoa:</h4>
-                      <p style={{ fontWeight: '700' }}>{order.customer_name} - {order.customer_phone}</p>
-                      <p style={{ fontSize: '13.5px', color: '#475569' }}>📍 {order.delivery_address}</p>
+          {/* TAB 1: QUẢN LÝ ĐƠN HÀNG (CÓ TỰ ĐỘNG TRỪ / HOÀN TỒN KHO 1 LẦN) */}
+          {adminTab === 'orders' && (
+            adminOrders.length === 0 ? (
+              <div style={{ textAlign: 'center', padding: '60px 0', background: 'white', borderRadius: '24px', border: '1px dashed #e2e8f0' }}>
+                <Clock size={48} color="#94a3b8" style={{ margin: '0 auto 12px' }} />
+                <p style={{ color: '#64748b', fontSize: '16px' }}>Chưa có đơn hàng nào được đặt</p>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                {adminOrders.map(order => (
+                  <div key={order.id} style={{ background: 'white', padding: '24px', borderRadius: '20px', boxShadow: '0 2px 12px rgba(0,0,0,0.04)', border: '1px solid #f1f5f9' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #f1f5f9', paddingBottom: '14px', marginBottom: '14px', flexWrap: 'wrap', gap: '8px' }}>
+                      <div>
+                        <span style={{ fontSize: '18px', fontWeight: 'bold', color: '#be123c', marginRight: '12px' }}>
+                          {order.order_code}
+                        </span>
+                        <span style={{ fontSize: '13px', color: '#64748b' }}>
+                          {new Date(order.created_at).toLocaleString('vi-VN')}
+                        </span>
+                        {order.stock_deducted && (
+                          <span style={{ marginLeft: '10px', fontSize: '11.5px', background: '#ecfdf5', color: '#047857', padding: '3px 9px', borderRadius: '9999px', fontWeight: '700' }}>
+                            ✓ Đã trừ tồn kho
+                          </span>
+                        )}
+                      </div>
+                      <div>
+                        <span style={{ 
+                          padding: '4px 14px', 
+                          borderRadius: '9999px', 
+                          fontSize: '13px', 
+                          fontWeight: 'bold',
+                          background: order.status === 'Đã hoàn thành' ? '#dcfce7' : (order.status === 'Đã hủy' ? '#fee2e2' : (order.status === 'Đang giao hoa' || order.status === 'Đã xác nhận' ? '#fef9c3' : '#f1f5f9')),
+                          color: order.status === 'Đã hoàn thành' ? '#166534' : (order.status === 'Đã hủy' ? '#991b1b' : (order.status === 'Đang giao hoa' || order.status === 'Đã xác nhận' ? '#854d0e' : '#475569'))
+                        }}>
+                          {order.status}
+                        </span>
+                      </div>
                     </div>
 
-                    <div>
-                      <h4 style={{ fontSize: '13px', color: '#64748b', marginBottom: '4px' }}>Lời chúc in thiệp:</h4>
-                      <p style={{ fontSize: '13.5px', fontStyle: 'italic', background: '#fff1f5', padding: '8px 12px', borderRadius: '10px', color: '#be123c' }}>
-                        "{order.card_message || 'Không có lời chúc'}"
-                      </p>
-                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px', marginBottom: '16px' }}>
+                      <div>
+                        <h4 style={{ fontSize: '13px', color: '#64748b', marginBottom: '4px' }}>Khách hàng & Nhận hoa:</h4>
+                        <p style={{ fontWeight: '700' }}>{order.customer_name} - {order.customer_phone}</p>
+                        <p style={{ fontSize: '13.5px', color: '#475569' }}>📍 {order.delivery_address}</p>
+                      </div>
 
-                    <div>
-                      <h4 style={{ fontSize: '13px', color: '#64748b', marginBottom: '4px' }}>Chi tiết hoa đã đặt:</h4>
-                      {order.items && order.items.map((it, i) => (
-                        <p key={i} style={{ fontSize: '13.5px' }}>
-                          • {it.flower_name} x <strong>{it.quantity}</strong> ({it.price.toLocaleString('vi-VN')} đ)
+                      <div>
+                        <h4 style={{ fontSize: '13px', color: '#64748b', marginBottom: '4px' }}>Lời chúc in thiệp:</h4>
+                        <p style={{ fontSize: '13.5px', fontStyle: 'italic', background: '#fff1f5', padding: '8px 12px', borderRadius: '10px', color: '#be123c' }}>
+                          "{order.card_message || 'Không có lời chúc'}"
                         </p>
-                      ))}
-                      <p style={{ marginTop: '6px', fontSize: '16px', fontWeight: '800', color: '#be123c' }}>
-                        Tổng cộng: {order.total_amount.toLocaleString('vi-VN')} đ
-                      </p>
+                      </div>
+
+                      <div>
+                        <h4 style={{ fontSize: '13px', color: '#64748b', marginBottom: '4px' }}>Chi tiết hoa đã đặt:</h4>
+                        {order.items && order.items.map((it, i) => (
+                          <p key={i} style={{ fontSize: '13.5px' }}>
+                            • {it.flower_name} x <strong>{it.quantity}</strong> ({it.price.toLocaleString('vi-VN')} đ)
+                          </p>
+                        ))}
+                        <p style={{ marginTop: '6px', fontSize: '16px', fontWeight: '800', color: '#be123c' }}>
+                          Tổng cộng: {order.total_amount.toLocaleString('vi-VN')} đ
+                        </p>
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', gap: '8px', borderTop: '1px dashed #f1f5f9', paddingTop: '14px', alignItems: 'center', flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: '13px', fontWeight: '700', color: '#64748b' }}>Cập nhật tiến độ:</span>
+                      <button 
+                        style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', background: 'white', cursor: 'pointer', fontSize: '12px' }}
+                        onClick={() => handleUpdateStatus(order.id, 'Chờ xác nhận')}
+                      >
+                        Chờ xác nhận
+                      </button>
+                      <button 
+                        style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #bfdbfe', background: '#eff6ff', color: '#1d4ed8', cursor: 'pointer', fontSize: '12px', fontWeight: 'bold' }}
+                        onClick={() => handleUpdateStatus(order.id, 'Đã xác nhận')}
+                      >
+                        ✓ Xác nhận (trừ kho)
+                      </button>
+                      <button 
+                        style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #fef08a', background: '#fefce8', color: '#854d0e', cursor: 'pointer', fontSize: '12px', fontWeight: 'bold' }}
+                        onClick={() => handleUpdateStatus(order.id, 'Đang giao hoa')}
+                      >
+                        🚚 Đang giao hoa
+                      </button>
+                      <button 
+                        style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #bbf7d0', background: '#f0fdf4', color: '#166534', cursor: 'pointer', fontSize: '12px', fontWeight: 'bold' }}
+                        onClick={() => handleUpdateStatus(order.id, 'Đã hoàn thành')}
+                      >
+                        ✅ Đã hoàn thành
+                      </button>
+                      <button 
+                        style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #fecaca', background: '#fef2f2', color: '#b91c1c', cursor: 'pointer', fontSize: '12px', fontWeight: 'bold' }}
+                        onClick={() => handleUpdateStatus(order.id, 'Đã hủy')}
+                      >
+                        ❌ Hủy đơn (hoàn kho)
+                      </button>
                     </div>
                   </div>
+                ))}
+              </div>
+            )
+          )}
 
-                  <div style={{ display: 'flex', gap: '8px', borderTop: '1px dashed #f1f5f9', paddingTop: '14px', alignItems: 'center' }}>
-                    <span style={{ fontSize: '13px', fontWeight: '700', color: '#64748b' }}>Cập nhật tiến độ:</span>
-                    <button 
-                      style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', background: 'white', cursor: 'pointer', fontSize: '12px' }}
-                      onClick={() => handleUpdateStatus(order.id, 'Chờ xác nhận')}
+          {/* TAB 2: QUẢN LÝ SẢN PHẨM HOA (CRUD + XÓA MỀM — PI 3.1) */}
+          {adminTab === 'products' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+              <form
+                onSubmit={handleSaveProduct}
+                style={{ background: 'white', padding: '22px', borderRadius: '20px', border: '1px solid #f1e6d8', boxShadow: '0 2px 12px rgba(0,0,0,0.04)' }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+                  <h3 style={{ fontSize: '18px', color: '#7c1f36' }}>
+                    {editingProductId ? `Chỉnh sửa mẫu hoa #${editingProductId}` : '➕ Thêm mẫu hoa mới'}
+                  </h3>
+                  {editingProductId && (
+                    <button
+                      type="button"
+                      onClick={resetProductForm}
+                      style={{ border: '1px solid #cbd5e1', background: '#f8fafc', padding: '6px 12px', borderRadius: '8px', cursor: 'pointer', fontSize: '12.5px' }}
                     >
-                      Chờ xác nhận
+                      Hủy chỉnh sửa
                     </button>
-                    <button 
-                      style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #fef08a', background: '#fefce8', color: '#854d0e', cursor: 'pointer', fontSize: '12px', fontWeight: 'bold' }}
-                      onClick={() => handleUpdateStatus(order.id, 'Đang giao hoa')}
+                  )}
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '12px' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '12.5px', fontWeight: '700', marginBottom: '4px', color: '#475569' }}>Tên bó hoa *</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="VD: Bó hoa Hồng Pastel Đặc Biệt"
+                      value={productForm.name}
+                      onChange={e => setProductForm(p => ({ ...p, name: e.target.value }))}
+                      style={{ width: '100%', padding: '9px 12px', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '13.5px' }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '12.5px', fontWeight: '700', marginBottom: '4px', color: '#475569' }}>Giá bán (VNĐ, &gt; 0) *</label>
+                    <input
+                      type="number"
+                      min="1000"
+                      step="1000"
+                      required
+                      placeholder="450000"
+                      value={productForm.price}
+                      onChange={e => setProductForm(p => ({ ...p, price: e.target.value }))}
+                      style={{ width: '100%', padding: '9px 12px', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '13.5px' }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '12.5px', fontWeight: '700', marginBottom: '4px', color: '#475569' }}>Tồn kho (≥ 0) *</label>
+                    <input
+                      type="number"
+                      min="0"
+                      required
+                      value={productForm.stock_quantity}
+                      onChange={e => setProductForm(p => ({ ...p, stock_quantity: e.target.value }))}
+                      style={{ width: '100%', padding: '9px 12px', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '13.5px' }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '12.5px', fontWeight: '700', marginBottom: '4px', color: '#475569' }}>Dịp tặng</label>
+                    <select
+                      value={productForm.occasion}
+                      onChange={e => setProductForm(p => ({ ...p, occasion: e.target.value }))}
+                      style={{ width: '100%', padding: '9px 12px', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '13.5px' }}
                     >
-                      🚚 Đang giao hoa
-                    </button>
-                    <button 
-                      style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #bbf7d0', background: '#f0fdf4', color: '#166534', cursor: 'pointer', fontSize: '12px', fontWeight: 'bold' }}
-                      onClick={() => handleUpdateStatus(order.id, 'Đã hoàn thành')}
-                    >
-                      ✅ Đã hoàn thành
-                    </button>
+                      <option value="Sinh nhật">Sinh nhật</option>
+                      <option value="Khai trương">Khai trương</option>
+                      <option value="Tình yêu">Tình yêu</option>
+                      <option value="Tốt nghiệp">Tốt nghiệp</option>
+                      <option value="Chia buồn">Chia buồn</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '12.5px', fontWeight: '700', marginBottom: '4px', color: '#475569' }}>Đường dẫn ảnh</label>
+                    <input
+                      type="text"
+                      placeholder="/flowers/flower_01.jpg"
+                      value={productForm.image_url}
+                      onChange={e => setProductForm(p => ({ ...p, image_url: e.target.value }))}
+                      style={{ width: '100%', padding: '9px 12px', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '13.5px' }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '12.5px', fontWeight: '700', marginBottom: '4px', color: '#475569' }}>Mô tả ngắn</label>
+                    <input
+                      type="text"
+                      placeholder="Mô tả thành phần, phong cách gói..."
+                      value={productForm.description}
+                      onChange={e => setProductForm(p => ({ ...p, description: e.target.value }))}
+                      style={{ width: '100%', padding: '9px 12px', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '13.5px' }}
+                    />
                   </div>
                 </div>
-              ))}
+
+                {productFormError && (
+                  <div style={{ marginTop: '10px', color: '#b91c1c', background: '#fef2f2', padding: '8px 12px', borderRadius: '8px', fontSize: '13px', fontWeight: '600' }}>
+                    {productFormError}
+                  </div>
+                )}
+
+                <div style={{ marginTop: '14px' }}>
+                  <button type="submit" className="hero-btn-primary" disabled={isSavingProduct}>
+                    <span>{isSavingProduct ? 'Đang lưu...' : (editingProductId ? '💾 Cập nhật sản phẩm' : '➕ Lưu sản phẩm mới')}</span>
+                  </button>
+                </div>
+              </form>
+
+              <div style={{ background: 'white', borderRadius: '20px', border: '1px solid #f1f5f9', overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13.5px' }}>
+                  <thead>
+                    <tr style={{ background: '#fcf6ed', textAlign: 'left', color: '#7c1f36' }}>
+                      <th style={{ padding: '12px 14px' }}>Sản phẩm</th>
+                      <th style={{ padding: '12px 14px' }}>Dịp</th>
+                      <th style={{ padding: '12px 14px' }}>Giá bán</th>
+                      <th style={{ padding: '12px 14px' }}>Tồn kho</th>
+                      <th style={{ padding: '12px 14px' }}>Trạng thái</th>
+                      <th style={{ padding: '12px 14px' }}>Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {adminProducts.map(prod => (
+                      <tr key={prod.id} style={{ borderTop: '1px solid #f1f5f9', opacity: prod.is_active === false ? 0.55 : 1 }}>
+                        <td style={{ padding: '10px 14px', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                          <img src={prod.image_url} alt={prod.name} style={{ width: '42px', height: '42px', borderRadius: '8px', objectFit: 'cover' }} />
+                          <div>
+                            <div style={{ fontWeight: '700', color: '#1e293b' }}>{prod.name}</div>
+                            <div style={{ fontSize: '11.5px', color: '#64748b' }}>ID #{prod.id}</div>
+                          </div>
+                        </td>
+                        <td style={{ padding: '10px 14px' }}>{prod.occasion}</td>
+                        <td style={{ padding: '10px 14px', fontWeight: '700', color: '#8f233d' }}>{Number(prod.price).toLocaleString('vi-VN')} đ</td>
+                        <td style={{ padding: '10px 14px', fontWeight: '700', color: prod.stock_quantity > 0 ? '#047857' : '#b91c1c' }}>{prod.stock_quantity} bó</td>
+                        <td style={{ padding: '10px 14px' }}>
+                          <span style={{ padding: '3px 10px', borderRadius: '9999px', fontSize: '12px', fontWeight: '700', background: prod.is_active === false ? '#f1f5f9' : '#dcfce7', color: prod.is_active === false ? '#64748b' : '#166534' }}>
+                            {prod.is_active === false ? 'Đã ẩn' : 'Đang bán'}
+                          </span>
+                        </td>
+                        <td style={{ padding: '10px 14px', whiteSpace: 'nowrap' }}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingProductId(prod.id);
+                              setProductForm({
+                                name: prod.name || '',
+                                price: String(prod.price || ''),
+                                stock_quantity: String(prod.stock_quantity ?? 0),
+                                image_url: prod.image_url || '/flowers/flower_01.jpg',
+                                occasion: prod.occasion || 'Sinh nhật',
+                                color_tone: prod.color_tone || '',
+                                description: prod.description || '',
+                              });
+                              window.scrollTo({ top: 0, behavior: 'smooth' });
+                            }}
+                            style={{ marginRight: '6px', padding: '5px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', background: 'white', cursor: 'pointer', fontSize: '12px', fontWeight: '600' }}
+                          >
+                            ✏️ Sửa
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleProductActive(prod)}
+                            style={{ padding: '5px 10px', borderRadius: '8px', border: '1px solid #fecaca', background: prod.is_active === false ? '#ecfdf5' : '#fef2f2', color: prod.is_active === false ? '#047857' : '#b91c1c', cursor: 'pointer', fontSize: '12px', fontWeight: '600' }}
+                          >
+                            {prod.is_active === false ? '↺ Mở bán lại' : '🗑 Ẩn (Xóa mềm)'}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 3: BIỂU ĐỒ DOANH THU 14/30 NGÀY, TỶ LỆ TRẠNG THÁI & TOP 5 HOA BÁN CHẠY (PI 3.1) */}
+          {adminTab === 'charts' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+              <div style={{ background: 'white', padding: '24px', borderRadius: '20px', border: '1px solid #f1f5f9' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px', flexWrap: 'wrap', gap: '10px' }}>
+                  <div>
+                    <h3 style={{ fontSize: '18px', color: '#7c1f36' }}>📈 Biểu Đồ Doanh Thu {statsDays} Ngày Gần Nhất</h3>
+                    <p style={{ fontSize: '12.5px', color: '#64748b' }}>Số liệu tính trực tiếp từ bảng orders & order_items (không tính đơn đã hủy)</p>
+                  </div>
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    {[14, 30].map(d => (
+                      <button
+                        key={d}
+                        type="button"
+                        onClick={() => setStatsDays(d)}
+                        style={{
+                          padding: '6px 14px',
+                          borderRadius: '9999px',
+                          border: statsDays === d ? '1.5px solid #8f233d' : '1px solid #cbd5e1',
+                          background: statsDays === d ? '#fff1f5' : '#ffffff',
+                          color: statsDays === d ? '#8f233d' : '#475569',
+                          fontWeight: '700',
+                          fontSize: '12.5px',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {d} ngày
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {adminStats?.daily_revenue ? (() => {
+                  const maxRev = Math.max(...adminStats.daily_revenue.map(r => r.revenue), 1);
+                  return (
+                    <div style={{ display: 'flex', alignItems: 'flex-end', gap: '6px', height: '210px', padding: '16px 8px 4px', borderBottom: '1.5px solid #e2e8f0', overflowX: 'auto' }}>
+                      {adminStats.daily_revenue.map(item => {
+                        const pct = item.revenue > 0 ? Math.max(8, Math.round((item.revenue / maxRev) * 100)) : 2;
+                        return (
+                          <div key={item.date} style={{ flex: 1, minWidth: '28px', display: 'flex', flexDirection: 'column', alignItems: 'center', height: '100%', justifyContent: 'flex-end' }} title={`${item.date}: ${item.revenue.toLocaleString('vi-VN')} đ`}>
+                            {item.revenue > 0 && (
+                              <span style={{ fontSize: '10px', fontWeight: '700', color: '#8f233d', marginBottom: '4px' }}>
+                                {(item.revenue / 1000).toFixed(0)}k
+                              </span>
+                            )}
+                            <div style={{ width: '72%', maxWidth: '34px', height: `${pct}%`, background: item.revenue > 0 ? 'linear-gradient(180deg, #b83f5d 0%, #8f233d 100%)' : '#e2e8f0', borderRadius: '6px 6px 0 0', transition: 'height 0.3s ease' }} />
+                            <span style={{ fontSize: '10.5px', color: '#64748b', marginTop: '6px' }}>{item.label}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })() : <p style={{ color: '#64748b' }}>Đang tải dữ liệu doanh thu...</p>}
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '20px' }}>
+                {/* Tỷ lệ đơn theo trạng thái */}
+                <div style={{ background: 'white', padding: '22px', borderRadius: '20px', border: '1px solid #f1f5f9' }}>
+                  <h3 style={{ fontSize: '17px', color: '#7c1f36', marginBottom: '14px' }}>📊 Tỷ Lệ Đơn Hàng Theo Trạng Thái</h3>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                    {(adminStats?.status_breakdown || []).map(row => {
+                      const total = Math.max(adminStats?.total_orders || 0, 1);
+                      const pct = Math.round((row.count / total) * 100);
+                      return (
+                        <div key={row.status}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginBottom: '4px' }}>
+                            <span style={{ fontWeight: '600', color: '#334155' }}>{row.status}</span>
+                            <span style={{ fontWeight: '700', color: '#8f233d' }}>{row.count} đơn ({pct}%)</span>
+                          </div>
+                          <div style={{ height: '10px', background: '#f1f5f9', borderRadius: '9999px', overflow: 'hidden' }}>
+                            <div style={{ width: `${pct}%`, height: '100%', background: row.status === 'Đã hoàn thành' ? '#10b981' : (row.status === 'Đã hủy' ? '#ef4444' : '#b83f5d'), borderRadius: '9999px' }} />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Top 5 hoa bán chạy */}
+                <div style={{ background: 'white', padding: '22px', borderRadius: '20px', border: '1px solid #f1f5f9' }}>
+                  <h3 style={{ fontSize: '17px', color: '#7c1f36', marginBottom: '14px' }}>🏆 Top 5 Mẫu Hoa Bán Chạy Nhất</h3>
+                  {(adminStats?.top_flowers || []).length === 0 ? (
+                    <p style={{ color: '#64748b', fontSize: '13.5px' }}>Chưa có dữ liệu bán hàng.</p>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                      {adminStats.top_flowers.map((item, idx) => (
+                        <div key={item.flower_name} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', background: '#fcf6ed', borderRadius: '12px' }}>
+                          <div>
+                            <div style={{ fontWeight: '700', fontSize: '13.5px', color: '#1e293b' }}>
+                              #{idx + 1}. {item.flower_name}
+                            </div>
+                            <div style={{ fontSize: '12px', color: '#64748b' }}>Doanh thu: {Number(item.revenue).toLocaleString('vi-VN')} đ</div>
+                          </div>
+                          <span style={{ background: '#8f233d', color: 'white', padding: '4px 10px', borderRadius: '9999px', fontSize: '12px', fontWeight: '800' }}>
+                            {item.quantity} bó
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
           )}
         </main>

@@ -1,7 +1,8 @@
 from datetime import datetime
-from sqlalchemy import Column, Integer, String, Float, Text, ForeignKey, DateTime
+from sqlalchemy import Boolean, Column, Integer, String, Float, Text, ForeignKey, DateTime
 from sqlalchemy.orm import relationship
 from app.database import Base
+
 
 # Bảng Người dùng (Phân quyền Khách hàng & Quản trị viên)
 class User(Base):
@@ -16,7 +17,8 @@ class User(Base):
     role = Column(String(20), default="customer", nullable=False)  # "customer" | "admin"
     created_at = Column(DateTime, default=datetime.utcnow)
 
-# Bảng Hoa (Chỉ khai báo 1 lần duy nhất)
+
+# Bảng Hoa (Hỗ trợ xóa mềm is_active để giữ toàn vẹn lịch sử đơn hàng)
 class Flower(Base):
     __tablename__ = "flowers"
 
@@ -31,8 +33,10 @@ class Flower(Base):
     meaning = Column(Text)
     description = Column(Text)
     stock_quantity = Column(Integer, default=10)
+    is_active = Column(Boolean, default=True, nullable=False)
 
-# Bảng Đơn hàng
+
+# Bảng Đơn hàng (Có cờ stock_deducted bảo đảm trừ/hoàn tồn kho đúng 1 lần)
 class Order(Base):
     __tablename__ = "orders"
 
@@ -44,9 +48,11 @@ class Order(Base):
     card_message = Column(Text, nullable=True)
     total_amount = Column(Float, nullable=False)
     status = Column(String(50), default="Chờ xác nhận")
+    stock_deducted = Column(Boolean, default=False, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
 
     items = relationship("OrderItem", back_populates="order")
+
 
 # Bảng Chi tiết từng bó hoa trong đơn
 class OrderItem(Base):
@@ -60,3 +66,14 @@ class OrderItem(Base):
     quantity = Column(Integer, default=1)
 
     order = relationship("Order", back_populates="items")
+
+
+# Bảng Hàng đợi chuyển tiếp nhân viên (Phục vụ tool handover_to_staff của AI Agent)
+class StaffHandover(Base):
+    __tablename__ = "staff_handovers"
+
+    id = Column(Integer, primary_key=True, index=True)
+    conversation_id = Column(String(100), index=True, nullable=False)
+    reason = Column(Text, nullable=True)
+    status = Column(String(50), default="Đang chờ nhân viên", nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)

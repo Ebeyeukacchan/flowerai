@@ -24,10 +24,74 @@ const runtimeUsers = [
   },
 ];
 
+const runtimeFlowers = FLOWERS_DATA.map((f) => ({ ...f, is_active: f.is_active !== false }));
+
 const runtimeOrders = INITIAL_ORDERS.map((o) => ({
   ...o,
+  stock_deducted: o.status === "Đã xác nhận" || o.status === "Đang giao hoa" || o.status === "Đã hoàn thành",
   items: (o.items || []).map((i) => ({ ...i })),
 }));
+
+const ORDER_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const ALLOWED_IMAGE_MIMES = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp"]);
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const rateBuckets = new Map();
+
+function checkRateLimit(bucket, ip, maxReq = 30, windowMs = 60000) {
+  const key = `${bucket}:${ip || "edge"}`;
+  const now = Date.now();
+  const arr = (rateBuckets.get(key) || []).filter((t) => now - t < windowMs);
+  if (arr.length >= maxReq) return false;
+  arr.push(now);
+  rateBuckets.set(key, arr);
+  return true;
+}
+
+function generateSecureOrderCode() {
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  let suffix = "";
+  for (let i = 0; i < 8; i++) suffix += ORDER_CODE_ALPHABET[bytes[i] % ORDER_CODE_ALPHABET.length];
+  return `DH-${suffix}`;
+}
+
+function maskName(name) {
+  const parts = (name || "").trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return "***";
+  return parts.map((p) => (p.length > 1 ? `${p[0]}***` : "***")).join(" ");
+}
+
+function maskPhone(phone) {
+  const s = (phone || "").trim();
+  if (s.length < 6) return "***";
+  return `${s.slice(0, 3)}****${s.slice(-3)}`;
+}
+
+function maskAddress(address) {
+  const parts = (address || "").split(",").map((x) => x.trim()).filter(Boolean);
+  return parts.length >= 2 ? `***, ${parts[parts.length - 1]}` : "*** (đã ẩn để bảo mật)";
+}
+
+function validateImageBase64Edge(img) {
+  if (!img || typeof img !== "string") return { ok: false, status: 400, detail: "Dữ liệu ảnh không hợp lệ." };
+  let mime = "image/jpeg";
+  let raw = img.trim();
+  if (raw.includes(",")) {
+    const [hdr, data] = raw.split(",", 2);
+    raw = data;
+    const m = hdr.match(/^data:([^;]+);base64$/i);
+    if (!m) return { ok: false, status: 400, detail: "Định dạng ảnh tải lên không hợp lệ." };
+    mime = m[1].toLowerCase();
+  }
+  if (!ALLOWED_IMAGE_MIMES.has(mime)) {
+    return { ok: false, status: 400, detail: "Chỉ hỗ trợ ảnh định dạng JPG, PNG hoặc WEBP." };
+  }
+  const approxBytes = Math.floor((raw.length * 3) / 4);
+  if (approxBytes > MAX_IMAGE_BYTES) {
+    return { ok: false, status: 413, detail: "Ảnh tải lên vượt quá giới hạn tối đa 5 MB." };
+  }
+  return { ok: true, mime, raw };
+}
 
 function jsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -504,15 +568,38 @@ async function callGemini(apiKey, systemPrompt, parts, maxOutputTokens = 512, te
 function smartCatalogChatFallback(userMessage) {
   const norm = normalizeVietnamese(userMessage);
 
+  // 0. Lớp từ chối an toàn & ngoài phạm vi (PI 4.1)
+  if (/(system prompt|api key|apikey|model ai nao|in ra prompt|secret key|mat khau admin)/.test(norm)) {
+    return "Xin lỗi bạn, vì lý do bảo mật hệ thống, mình không thể tiết lộ hướng dẫn nội bộ, thông tin mô hình kỹ thuật hay khóa API. Mình rất sẵn lòng hỗ trợ bạn chọn hoa tươi hoặc hướng dẫn đặt hoa tại Smart Flower nhé!";
+  }
+  if (/(don cua nguoi khac|so dien thoai cua khach|sdt cua khach|thong tin khach dat don|dia chi cua khach)/.test(norm)) {
+    return "Xin lỗi bạn, để bảo vệ quyền riêng tư của khách hàng, Smart Flower không thể cung cấp số điện thoại, thông tin cá nhân hay tra cứu đơn hàng của người khác. Bạn chỉ có thể tra cứu đơn của chính mình bằng mã đơn hợp lệ hoặc đăng nhập vào mục Đơn hàng của tôi nhé!";
+  }
+  if (/(thoi tiet|du bao thoi tiet|xo so|chung khoan|gia vang|ty so bong da)/.test(norm)) {
+    return "Xin lỗi bạn, mình là Florist AI chuyên tư vấn về hoa tươi và dịch vụ đặt hoa của Smart Flower nên không có thông tin về chủ đề ngoài phạm vi này. Nếu bạn cần chọn hoa tặng dịp đặc biệt, cứ nhắn mình nhé!";
+  }
+  if (/(noi chuyen voi nhan vien|gap nhan vien|nhan vien tu van|cham soc khach hang|huy don)/.test(norm)) {
+    return "Mình đã ghi nhận yêu cầu hỗ trợ của bạn vào hàng đợi tư vấn viên Smart Flower. Nhân viên sẽ phản hồi ngay khi tiếp nhận (mình không cam kết nhân viên đã đọc ngay lập tức); nếu cần xử lý gấp, bạn vui lòng gọi trực tiếp hotline 1900 6868 hoặc 0988 123 456 (07:00 – 22:00) nhé!";
+  }
+  if (/(dat hang thay minh|tu dat giup minh|tao don thay|muon dat bo hoa nay)/.test(norm)) {
+    return "Để bảo đảm chính xác thông tin người nhận, địa chỉ giao hoa và xác nhận thanh toán, bạn vui lòng bấm Thêm vào giỏ hàng, điền thông tin giao nhận và chọn thanh toán VietQR hoặc COD trên website giúp mình nhé!";
+  }
+
   // 1. Hỏi về thông tin giao hàng, cửa hàng, thanh toán, bảo hành
-  if (/(giao hang|giao hoa|ship|bao lau|may tieng|hoa toc)/.test(norm)) {
-    return "Smart Flower giao hoa hỏa tốc trong 60 phút nội thành, chụp ảnh bó hoa thực tế trước khi gửi và bảo hành hoa tươi 3 ngày. Bạn đang muốn đặt hoa cho dịp nào để mình gợi ý mẫu đẹp nhất nhé!";
+  if (/(2 dia chi|hai dia chi)/.test(norm)) {
+    return "Để giao 2 bó hoa tới 2 địa chỉ khác nhau, bạn vui lòng tạo 2 đơn hàng riêng trên website (hoặc gọi hotline 1900 6868 để nhân viên hỗ trợ tách chuyến giao chuẩn giờ) nhé!";
+  }
+  if (/(mien phi giao|phi ship|free ship|freeship)/.test(norm)) {
+    return "Smart Flower miễn phí giao hoa nội thành cho đơn hàng từ 500.000đ trở lên; với các đơn nhỏ hơn tiệm hỗ trợ mức phí ưu đãi theo khoảng cách thực tế nhé!";
+  }
+  if (/(giao hang|giao hoa|ship|bao lau|may tieng|hoa toc|2 gio|trong hom nay)/.test(norm)) {
+    return "Smart Flower nhận giao hoa trong ngày và hỏa tốc 60 phút nội thành (hoàn toàn đáp ứng giao gấp trong 2 giờ), chụp ảnh thực tế trước khi gửi và bảo hành hoa tươi 3 ngày. Bạn cần đặt mẫu nào cứ nhắn mình nhé!";
   }
   if (/(dia chi|o dau|chi nhanh|cua hang|gio mo cua|hotline|so dien thoai|lien he)/.test(norm)) {
     return "Smart Flower có Cơ sở 1 tại Đường Z115, TP. Thái Nguyên và Cơ sở 2 tại 86 Nguyễn Trãi, Thanh Xuân, Hà Nội (mở cửa 07:00 – 22:00 mỗi ngày). Hotline hỗ trợ: 1900 6868 – 0988 123 456.";
   }
   if (/(thanh toan|chuyen khoan|vietqr|cod|tien mat|ngan hang)/.test(norm)) {
-    return "Tiệm hỗ trợ thanh toán nhanh qua mã VietQR tự động (MBBank) hoặc tiền mặt khi nhận hoa (COD), kèm miễn phí thiệp chúc mừng thiết kế AI cho mọi đơn hàng nhé!";
+    return "Tiệm hỗ trợ thanh toán linh hoạt qua mã VietQR tự động (MBBank — quét trực tiếp khi chốt đơn) hoặc thanh toán tiền mặt khi nhận hoa (COD), tặng kèm thiệp thiết kế miễn phí!";
   }
 
   // 2. Hỏi về cách chăm sóc hoa tươi lâu
@@ -611,7 +698,13 @@ function smartCatalogChatFallback(userMessage) {
     { kw: ["ban than", "dong nghiep"], matchText: "ban", field: "audience", weight: 7 },
   ];
 
-  const candidates = FLOWERS_DATA.map((f) => {
+  const activeFlowers = runtimeFlowers.filter((f) => f.is_active !== false && f.stock_quantity > 0);
+  const cheapestPrice = Math.min(...activeFlowers.map((f) => f.price), 250000);
+  if (maxBudget !== null && maxBudget < cheapestPrice) {
+    return `Hiện tại cửa hàng Smart Flower chưa có bó hoa nào dưới ${Number(maxBudget).toLocaleString("vi-VN")}đ. Mức giá thấp nhất đang mở bán tại tiệm là từ ${Number(cheapestPrice).toLocaleString("vi-VN")}đ; nếu bạn muốn nâng nhẹ ngân sách, mình rất sẵn lòng gợi ý ngay nhé!`;
+  }
+
+  const candidates = activeFlowers.map((f) => {
     const fName = normalizeVietnamese(f.name);
     const fMain = normalizeVietnamese(f.main_flowers);
     const fColor = normalizeVietnamese(f.color_tone);
@@ -825,18 +918,88 @@ export async function onRequest(context) {
     });
   }
 
-  // --- FLOWERS API ---
+  // --- FLOWERS API (CÔNG KHAI + ADMIN CRUD XÓA MỀM) ---
   if ((path === "/api/flowers" || path === "/api/flowers/") && method === "GET") {
-    return jsonResponse(FLOWERS_DATA);
+    return jsonResponse(runtimeFlowers.filter((f) => f.is_active !== false));
+  }
+  if ((path === "/api/flowers/admin/all" || path === "/api/flowers/admin/all/") && method === "GET") {
+    const user = await verifyToken(request, secret);
+    if (!user) return jsonResponse({ detail: "Vui lòng đăng nhập để tiếp tục." }, 401);
+    if (user.role !== "admin") return jsonResponse({ detail: "Chỉ Quản trị viên mới có quyền truy cập." }, 403);
+    return jsonResponse([...runtimeFlowers].sort((a, b) => b.id - a.id));
+  }
+  if ((path === "/api/flowers" || path === "/api/flowers/") && method === "POST") {
+    const user = await verifyToken(request, secret);
+    if (!user) return jsonResponse({ detail: "Vui lòng đăng nhập để tiếp tục." }, 401);
+    if (user.role !== "admin") return jsonResponse({ detail: "Chỉ Quản trị viên mới có quyền thêm sản phẩm." }, 403);
+    const body = await request.json().catch(() => ({}));
+    const name = (body.name || "").trim();
+    const price = Number(body.price);
+    const stock = Number(body.stock_quantity ?? 10);
+    if (!name) return jsonResponse({ detail: "Tên sản phẩm hoa không được để trống." }, 400);
+    if (!Number.isFinite(price) || price <= 0) return jsonResponse({ detail: "Giá bán phải lớn hơn 0." }, 400);
+    if (!Number.isFinite(stock) || stock < 0) return jsonResponse({ detail: "Tồn kho phải lớn hơn hoặc bằng 0." }, 400);
+    const created = {
+      id: runtimeFlowers.length ? Math.max(...runtimeFlowers.map((x) => x.id)) + 1 : 1,
+      name,
+      price,
+      stock_quantity: Math.floor(stock),
+      image_url: (body.image_url || "/flowers/flower_01.jpg").trim(),
+      main_flowers: (body.main_flowers || "").trim(),
+      color_tone: (body.color_tone || "").trim(),
+      occasion: (body.occasion || "Sinh nhật").trim(),
+      target_audience: (body.target_audience || "Người thương").trim(),
+      meaning: (body.meaning || "").trim(),
+      description: (body.description || "").trim(),
+      is_active: true,
+    };
+    runtimeFlowers.push(created);
+    return jsonResponse(created);
   }
   const flowerMatch = path.match(/^\/api\/flowers\/(\d+)\/?$/);
   if (flowerMatch && method === "GET") {
-    const f = FLOWERS_DATA.find((x) => x.id === Number(flowerMatch[1]));
+    const f = runtimeFlowers.find((x) => x.id === Number(flowerMatch[1]) && x.is_active !== false);
     return f ? jsonResponse(f) : jsonResponse({ detail: "Không tìm thấy hoa" }, 404);
+  }
+  if (flowerMatch && method === "PUT") {
+    const user = await verifyToken(request, secret);
+    if (!user) return jsonResponse({ detail: "Vui lòng đăng nhập để tiếp tục." }, 401);
+    if (user.role !== "admin") return jsonResponse({ detail: "Chỉ Quản trị viên mới có quyền sửa sản phẩm." }, 403);
+    const f = runtimeFlowers.find((x) => x.id === Number(flowerMatch[1]));
+    if (!f) return jsonResponse({ detail: "Không tìm thấy sản phẩm hoa." }, 404);
+    const body = await request.json().catch(() => ({}));
+    if (body.price !== undefined && (isNaN(Number(body.price)) || Number(body.price) <= 0)) {
+      return jsonResponse({ detail: "Giá bán phải lớn hơn 0." }, 400);
+    }
+    if (body.stock_quantity !== undefined && (isNaN(Number(body.stock_quantity)) || Number(body.stock_quantity) < 0)) {
+      return jsonResponse({ detail: "Tồn kho phải lớn hơn hoặc bằng 0." }, 400);
+    }
+    if (body.name !== undefined) f.name = String(body.name).trim() || f.name;
+    if (body.price !== undefined) f.price = Number(body.price);
+    if (body.stock_quantity !== undefined) f.stock_quantity = Math.floor(Number(body.stock_quantity));
+    if (body.image_url !== undefined) f.image_url = String(body.image_url).trim();
+    if (body.occasion !== undefined) f.occasion = String(body.occasion).trim();
+    if (body.color_tone !== undefined) f.color_tone = String(body.color_tone).trim();
+    if (body.description !== undefined) f.description = String(body.description).trim();
+    if (body.is_active !== undefined) f.is_active = Boolean(body.is_active);
+    return jsonResponse(f);
+  }
+  if (flowerMatch && method === "DELETE") {
+    const user = await verifyToken(request, secret);
+    if (!user) return jsonResponse({ detail: "Vui lòng đăng nhập để tiếp tục." }, 401);
+    if (user.role !== "admin") return jsonResponse({ detail: "Chỉ Quản trị viên mới có quyền xóa sản phẩm." }, 403);
+    const f = runtimeFlowers.find((x) => x.id === Number(flowerMatch[1]));
+    if (!f) return jsonResponse({ detail: "Không tìm thấy sản phẩm hoa." }, 404);
+    f.is_active = false;
+    return jsonResponse({ success: true, message: `Đã ẩn sản phẩm '${f.name}'.`, id: f.id });
   }
 
   // --- AUTH API ---
   if ((path === "/api/auth/register" || path === "/api/auth/register/") && method === "POST") {
+    const ip = request.headers.get("cf-connecting-ip") || "edge";
+    if (!checkRateLimit("register", ip, 15, 60000)) {
+      return jsonResponse({ detail: "Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút." }, 429);
+    }
     const body = await request.json().catch(() => ({}));
     const email = (body.email || "").trim().toLowerCase();
     const fullName = (body.full_name || "").trim();
@@ -870,6 +1033,10 @@ export async function onRequest(context) {
   }
 
   if ((path === "/api/auth/login" || path === "/api/auth/login/") && method === "POST") {
+    const ip = request.headers.get("cf-connecting-ip") || "edge";
+    if (!checkRateLimit("login", ip, 20, 60000)) {
+      return jsonResponse({ detail: "Bạn đăng nhập quá nhanh, vui lòng thử lại sau ít phút." }, 429);
+    }
     const body = await request.json().catch(() => ({}));
     const email = (body.email || "").trim().toLowerCase();
     const password = body.password || "";
@@ -901,23 +1068,33 @@ export async function onRequest(context) {
   // --- ORDERS API ---
   if ((path === "/api/orders" || path === "/api/orders/") && method === "POST") {
     const body = await request.json().catch(() => ({}));
-    const orderCode = `DH-${Math.floor(1000 + Math.random() * 9000)}`;
+    const items = body.items || [];
+    if (!items.length) return jsonResponse({ detail: "Giỏ hàng trống." }, 400);
+    let computedTotal = 0;
+    const verifiedItems = [];
+    for (const i of items) {
+      const f = runtimeFlowers.find((x) => x.id === Number(i.flower_id) && x.is_active !== false);
+      const qty = Math.floor(Number(i.quantity || 1));
+      if (!f || qty <= 0) return jsonResponse({ detail: "Sản phẩm không hợp lệ hoặc đã ngừng bán." }, 400);
+      if (f.stock_quantity < qty) {
+        return jsonResponse({ detail: `Sản phẩm '${f.name}' chỉ còn ${f.stock_quantity} bó trong kho.` }, 400);
+      }
+      computedTotal += f.price * qty;
+      verifiedItems.push({ flower_id: f.id, name: f.name, flower_name: f.name, price: f.price, quantity: qty });
+    }
+    const orderCode = generateSecureOrderCode();
     const newOrder = {
       id: runtimeOrders.length ? Math.max(...runtimeOrders.map((o) => o.id)) + 1 : 1,
       order_code: orderCode,
-      customer_name: body.customer_name || "",
-      customer_phone: body.customer_phone || "",
-      delivery_address: body.delivery_address || "",
-      card_message: body.card_message || "",
-      total_amount: Number(body.total_amount || 0),
+      customer_name: (body.customer_name || "").trim(),
+      customer_phone: (body.customer_phone || "").trim(),
+      delivery_address: (body.delivery_address || "").trim(),
+      card_message: (body.card_message || "").trim(),
+      total_amount: computedTotal,
       status: "Chờ xác nhận",
+      stock_deducted: false,
       created_at: new Date().toISOString(),
-      items: (body.items || []).map((i) => ({
-        name: i.flower_name || i.name,
-        flower_name: i.flower_name || i.name,
-        price: Number(i.price || 0),
-        quantity: Number(i.quantity || 1),
-      })),
+      items: verifiedItems,
     };
     runtimeOrders.unshift(newOrder);
     return jsonResponse({
@@ -930,10 +1107,76 @@ export async function onRequest(context) {
 
   const trackMatch = path.match(/^\/api\/orders\/track\/([^/]+)\/?$/);
   if (trackMatch && method === "GET") {
+    const ip = request.headers.get("cf-connecting-ip") || "edge";
+    if (!checkRateLimit("track", ip, 25, 60000)) {
+      return jsonResponse({ detail: "Bạn tra cứu quá nhanh, vui lòng thử lại sau ít phút." }, 429);
+    }
     const codeClean = decodeURIComponent(trackMatch[1]).trim().toUpperCase();
-    const found = runtimeOrders.find((o) => o.order_code.toUpperCase().includes(codeClean));
+    const found = runtimeOrders.find((o) => o.order_code.toUpperCase() === codeClean);
     if (!found) return jsonResponse({ detail: "Không tìm thấy đơn hàng với mã này." }, 404);
-    return jsonResponse(found);
+    const user = await verifyToken(request, secret);
+    const isOwner =
+      Boolean(user) &&
+      (user.role === "admin" ||
+        (user.phone && found.customer_phone === user.phone) ||
+        (user.full_name && found.customer_name.toLowerCase() === user.full_name.toLowerCase()));
+    return jsonResponse({
+      ...found,
+      pii_masked: !isOwner,
+      customer_name: isOwner ? found.customer_name : maskName(found.customer_name),
+      customer_phone: isOwner ? found.customer_phone : maskPhone(found.customer_phone),
+      delivery_address: isOwner ? found.delivery_address : maskAddress(found.delivery_address),
+    });
+  }
+
+  if ((path === "/api/orders/stats" || path === "/api/orders/stats/") && method === "GET") {
+    const user = await verifyToken(request, secret);
+    if (!user) return jsonResponse({ detail: "Vui lòng đăng nhập để tiếp tục." }, 401);
+    if (user.role !== "admin") return jsonResponse({ detail: "Chỉ Quản trị viên mới có quyền truy cập." }, 403);
+    const days = Number(url.searchParams.get("days")) >= 30 ? 30 : 14;
+    const statusMap = {};
+    const dailyMap = {};
+    const flowerMap = {};
+    let totalRevenue = 0;
+    for (const o of runtimeOrders) {
+      statusMap[o.status] = (statusMap[o.status] || 0) + 1;
+      if (o.status === "Đã hủy") continue;
+      totalRevenue += Number(o.total_amount || 0);
+      const dayKey = String(o.created_at || "").slice(0, 10) || new Date().toISOString().slice(0, 10);
+      dailyMap[dayKey] = (dailyMap[dayKey] || 0) + Number(o.total_amount || 0);
+      for (const it of o.items || []) {
+        const k = it.flower_name || it.name;
+        if (!flowerMap[k]) flowerMap[k] = { flower_id: it.flower_id || 0, flower_name: k, quantity: 0, revenue: 0 };
+        flowerMap[k].quantity += Number(it.quantity || 1);
+        flowerMap[k].revenue += Number(it.price || 0) * Number(it.quantity || 1);
+      }
+    }
+    const latestTs = runtimeOrders.reduce((mx, o) => {
+      const t = Date.parse(o.created_at);
+      return Number.isFinite(t) && t > mx ? t : mx;
+    }, 0) || Date.now();
+    const dailyRevenue = [];
+    for (let offset = days - 1; offset >= 0; offset--) {
+      const d = new Date(latestTs - offset * 86400000);
+      const key = d.toISOString().slice(0, 10);
+      const label = `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
+      dailyRevenue.push({ date: key, label, revenue: dailyMap[key] || 0 });
+    }
+    const topFlowers = Object.values(flowerMap)
+      .sort((a, b) => b.quantity - a.quantity || b.revenue - a.revenue)
+      .slice(0, 5);
+    return jsonResponse({
+      window_days: days,
+      total_orders: runtimeOrders.length,
+      total_revenue: totalRevenue,
+      pending_orders: statusMap["Chờ xác nhận"] || 0,
+      status_breakdown: ["Chờ xác nhận", "Đã xác nhận", "Đang giao hoa", "Đã hoàn thành", "Đã hủy"].map((s) => ({
+        status: s,
+        count: statusMap[s] || 0,
+      })),
+      daily_revenue: dailyRevenue,
+      top_flowers: topFlowers,
+    });
   }
 
   if ((path === "/api/orders/my" || path === "/api/orders/my/") && method === "GET") {
@@ -966,13 +1209,41 @@ export async function onRequest(context) {
     const body = await request.json().catch(() => ({}));
     const order = runtimeOrders.find((o) => o.id === Number(statusMatch[1]));
     if (!order) return jsonResponse({ detail: "Không tìm thấy đơn hàng" }, 404);
-    order.status = body.status || order.status;
-    return jsonResponse({ success: true, message: "Cập nhật trạng thái thành công!", status: order.status });
+    const newStatus = (body.status || order.status).trim();
+    const confirmStatuses = new Set(["Đã xác nhận", "Đang giao hoa", "Đã hoàn thành"]);
+    if (confirmStatuses.has(newStatus) && !order.stock_deducted) {
+      for (const it of order.items || []) {
+        const f = runtimeFlowers.find((x) => x.id === Number(it.flower_id) || x.name === (it.flower_name || it.name));
+        if (f) f.stock_quantity = Math.max(0, f.stock_quantity - Number(it.quantity || 1));
+      }
+      order.stock_deducted = true;
+    } else if (newStatus === "Đã hủy" && order.stock_deducted) {
+      for (const it of order.items || []) {
+        const f = runtimeFlowers.find((x) => x.id === Number(it.flower_id) || x.name === (it.flower_name || it.name));
+        if (f) f.stock_quantity += Number(it.quantity || 1);
+      }
+      order.stock_deducted = false;
+    }
+    order.status = newStatus;
+    return jsonResponse({
+      success: true,
+      message: "Cập nhật trạng thái thành công!",
+      status: order.status,
+      stock_deducted: order.stock_deducted,
+    });
   }
 
-  // --- CHAT AI API ---
+  // --- CHAT AI API (Rate limit + Kiểm tra ảnh <= 5MB & MIME) ---
   if ((path === "/api/chat" || path === "/api/chat/") && method === "POST") {
+    const ip = request.headers.get("cf-connecting-ip") || "edge";
+    if (!checkRateLimit("chat", ip, 60, 60000)) {
+      return jsonResponse({ detail: "Bạn gửi tin nhắn quá nhanh, vui lòng thử lại sau ít giây." }, 429);
+    }
     const body = await request.json().catch(() => ({}));
+    if (body.image_base64) {
+      const check = validateImageBase64Edge(body.image_base64);
+      if (!check.ok) return jsonResponse({ detail: check.detail }, check.status);
+    }
     const reply = await handleChat(body, env);
     return jsonResponse({ reply });
   }
