@@ -864,6 +864,24 @@ async function handleChat(body, env) {
   const lower = userMessage.toLowerCase();
   const apiKey = env?.GEMINI_API_KEY;
 
+  // 0. CHẾ ĐỘ ADMIN AI COPILOT (tư vấn quản trị cho câu hỏi mở từ Quản trị viên)
+  if (mode === "admin_copilot") {
+    const ctx = body.admin_context || {};
+    if (apiKey) {
+      const adminSys = `Bạn là Admin AI Copilot — trợ lý vận hành chuyên nghiệp của chủ cửa hàng hoa Smart Flower.
+Dữ liệu thời gian thực của cửa hàng:
+- Tổng số đơn hàng: ${ctx.total_orders ?? runtimeOrders.length}
+- Đơn đang chờ xác nhận: ${ctx.pending_orders || "không có"}
+- Tổng doanh thu thực (trừ đơn hủy): ${Number(ctx.total_revenue || 0).toLocaleString("vi-VN")}đ
+- Số mẫu hoa đang mở bán: ${ctx.active_products ?? runtimeFlowers.filter((f) => f.is_active !== false).length}
+- Số mẫu sắp hết tồn kho (<=6 bó): ${ctx.low_stock_count ?? 0}
+Trả lời ngắn gọn (2-4 câu) bằng tiếng Việt, thực tế, KHÔNG dùng dấu ** hay ## và KHÔNG gắn thẻ [SUGGESTED_FLOWERS].`;
+      const adminReply = await callGemini(apiKey, adminSys, [{ text: userMessage || "Tóm tắt tình hình cửa hàng" }], 400, 0.35);
+      if (adminReply) return adminReply.replace(/\[SUGGESTED_FLOWERS:\s*[\d,\s]+\]/g, "").trim();
+    }
+    return `Hiện cửa hàng có ${ctx.total_orders ?? runtimeOrders.length} đơn hàng (doanh thu thực ${Number(ctx.total_revenue || 0).toLocaleString("vi-VN")}đ), ${ctx.active_products ?? 50} mẫu hoa đang mở bán và ${ctx.low_stock_count ?? 0} mẫu tồn kho thấp. Bạn có thể gõ: "Rà soát đơn", "Duyệt đơn", "Kiểm tra kho", "Điều chỉnh giá" hoặc "Thêm sản phẩm mới" để mình thực hiện ngay nhé!`;
+  }
+
   // 1. CHẾ ĐỘ SOẠN THIỆP AI (ưu tiên cao nhất để không bao giờ bị từ khóa tư vấn hoa chặn!)
   const isCardWriter =
     mode === "card" ||

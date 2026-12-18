@@ -3,12 +3,7 @@ import {
   ShieldCheck,
   Send,
   X,
-  CheckCircle2,
   AlertTriangle,
-  Package,
-  PlusCircle,
-  TrendingUp,
-  RefreshCw,
 } from "lucide-react";
 
 const normVi = (str) =>
@@ -22,13 +17,10 @@ const normVi = (str) =>
 const parsePriceValue = (rawStr) => {
   if (!rawStr) return null;
   const s = normVi(rawStr).replace(/\s+/g, "");
-  // 1.2tr / 1,5trieu
   const tr = s.match(/(\d+(?:[.,]\d+)?)(?:tr|trieu)/);
   if (tr) return Math.round(parseFloat(tr[1].replace(",", ".")) * 1000000);
-  // 480k / 480nghin
   const k = s.match(/(\d+(?:[.,]\d+)?)(?:k|nghin|ngan)/);
   if (k) return Math.round(parseFloat(k[1].replace(",", ".")) * 1000);
-  // 480.000 / 480,000 / 480000
   const digits = s.replace(/[.,đd]/g, "").match(/\d{4,9}/);
   if (digits) return parseInt(digits[0], 10);
   return null;
@@ -50,67 +42,87 @@ export default function AdminAICopilot({
     {
       sender: "bot",
       text:
-        "Xin chào Quản Trị Viên! Mình là **Admin AI Copilot** — trợ lý vận hành riêng của Smart Flower.\n" +
-        "Mình có thể hỗ trợ bạn **rà soát đơn có vấn đề**, **duyệt đơn & chấp nhận thanh toán**, **kiểm tra tồn kho**, **thêm sản phẩm**, **điều chỉnh giá** và **xem nhanh doanh thu** ngay tại đây!",
+        "Xin chào Quản Trị Viên! Mình là **Admin AI Copilot** — trợ lý điều hành riêng của Smart Flower.\n" +
+        "Bạn có thể bấm nút nhanh bên dưới hoặc nhắn tự nhiên: **duyệt đơn**, **rà soát đơn có vấn đề**, **chấp nhận thanh toán**, **kiểm tra kho**, **thêm sản phẩm**, **điều chỉnh giá** hoặc hỏi bất kỳ câu hỏi quản trị nào!",
       isWelcome: true,
     },
   ]);
   const [input, setInput] = useState("");
   const [isBusy, setIsBusy] = useState(false);
   const [addProductDraft, setAddProductDraft] = useState(null);
+  const [editPriceDraft, setEditPriceDraft] = useState(null);
   const endRef = useRef(null);
 
   useEffect(() => {
     if (isOpen && endRef.current) {
       endRef.current.scrollIntoView({ behavior: "smooth" });
     }
-  }, [messages, isBusy, addProductDraft, isOpen]);
+  }, [messages, isBusy, addProductDraft, editPriceDraft, isOpen]);
 
   const appendBot = (msgObj) => {
     setMessages((prev) => [...prev, { sender: "bot", ...msgObj }]);
   };
 
-  // Tìm sản phẩm theo ID hoặc tên gần đúng
-  const findProductFromText = (rawText) => {
+  // Tìm tất cả sản phẩm khớp theo ID hoặc từ khóa (hỗ trợ cả từ khóa 1 chữ như "tulip", "lan", "hồng")
+  const findMatchingProducts = (rawText) => {
     const norm = normVi(rawText);
     const idMatch = norm.match(/(?:id|#)\s*(\d+)/);
     if (idMatch) {
       const fid = parseInt(idMatch[1], 10);
       const exact = adminProducts.find((p) => p.id === fid);
-      if (exact) return exact;
+      if (exact) return [exact];
     }
     const sorted = [...adminProducts].sort((a, b) => (b.name || "").length - (a.name || "").length);
     for (const p of sorted) {
       const pNorm = normVi(p.name);
-      if (pNorm.length >= 5 && norm.includes(pNorm)) return p;
+      if (pNorm.length >= 5 && norm.includes(pNorm)) return [p];
     }
-    // Khớp từ khóa quan trọng (ít nhất 2 từ khớp tên sản phẩm)
-    const words = norm.split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !["gia", "thanh", "sua", "doi", "kho", "ton", "hoa", "san", "pham", "them", "nhap", "ban", "cho", "cap", "nhat"].includes(w));
-    if (words.length >= 2) {
-      let best = null;
-      let bestScore = 0;
-      for (const p of adminProducts) {
-        const pNorm = normVi(p.name);
-        const hits = words.filter((w) => pNorm.includes(w)).length;
-        if (hits >= 2 && hits > bestScore) {
-          bestScore = hits;
-          best = p;
-        }
+
+    // Từ khóa loài hoa phổ biến
+    const flowerTerms = [
+      "tulip", "huong duong", "cam tu cau", "lan ho diep", "ho diep", "cuc mau don",
+      "cuc tana", "cuc trang", "cam chuong", "dong tien", "baby", "juliet",
+      "hong do", "hong trang", "hong xanh", "hong vang", "hong kem", "lavender",
+      "hong", "lan", "cuc", "ly", "trai cay", "gau", "socola", "mica"
+    ];
+    for (const term of flowerTerms) {
+      if (norm.includes(term)) {
+        const hits = adminProducts.filter((p) =>
+          normVi(`${p.name} ${p.main_flowers || ""} ${p.color_tone || ""}`).includes(term)
+        );
+        if (hits.length > 0) return hits;
       }
-      if (best) return best;
     }
-    return null;
+
+    const stopWords = new Set([
+      "gia", "thanh", "sua", "doi", "kho", "ton", "hoa", "san", "pham", "them", "nhap",
+      "ban", "cho", "cap", "nhat", "kiem", "tra", "con", "khong", "bao", "nhieu", "trong",
+      "cua", "hang", "xem", "nay", "kia", "nay", "dieu", "chinh", "tang", "giam", "an", "xoa", "bo"
+    ]);
+    const words = norm.split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !stopWords.has(w));
+    if (words.length >= 1) {
+      const scored = adminProducts
+        .map((p) => {
+          const blob = normVi(`${p.name} ${p.main_flowers || ""} ${p.occasion || ""}`);
+          const score = words.filter((w) => blob.includes(w)).length;
+          return { p, score };
+        })
+        .filter((x) => x.score > 0)
+        .sort((a, b) => b.score - a.score);
+      if (scored.length > 0) return scored.slice(0, 5).map((x) => x.p);
+    }
+    return [];
   };
 
-  // Kiểm toán toàn bộ đơn hàng tìm vấn đề (tồn kho, SĐT/địa chỉ, đơn chờ duyệt, đơn giá trị cao)
-  const auditOrders = () => {
+  // Kiểm toán toàn bộ đơn hàng tìm đơn cần duyệt / có vấn đề
+  const auditOrders = (includeAllActive = false) => {
     const productMap = new Map(adminProducts.map((p) => [p.id, p]));
     const flagged = [];
 
     for (const o of adminOrders) {
       const issues = [];
       if (o.status === "Chờ xác nhận") {
-        issues.push("Đang chờ duyệt & xác nhận thanh toán");
+        issues.push("Đang chờ duyệt & chấp nhận thanh toán");
       }
       const phoneDigits = (o.customer_phone || "").replace(/\D/g, "");
       if (phoneDigits.length < 9 || phoneDigits.length > 11) {
@@ -134,12 +146,14 @@ export default function AdminAICopilot({
       }
       if (issues.length > 0 && o.status !== "Đã hoàn thành" && o.status !== "Đã hủy") {
         flagged.push({ order: o, issues });
+      } else if (includeAllActive && o.status !== "Đã hủy") {
+        flagged.push({ order: o, issues: [`Trạng thái: ${o.status}`] });
       }
     }
     return flagged;
   };
 
-  // Gọi API thật cập nhật trạng thái đơn (Duyệt / Chấp nhận thanh toán / Giao / Hoàn thành / Hủy)
+  // Gọi API thật cập nhật trạng thái đơn
   const executeOrderStatus = async (order, newStatus, labelAction = "") => {
     if (!order) return;
     setIsBusy(true);
@@ -155,7 +169,7 @@ export default function AdminAICopilot({
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         appendBot({
-          text: `⚠️ Không thể cập nhật đơn **${order.order_code}**: ${data.detail || "Vui lòng kiểm tra tồn kho hoặc quyền Admin!"}`,
+          text: `⚠️ Không thể cập nhật đơn **${order.order_code}**: ${data.detail || "Vui lòng kiểm tra tồn kho hoặc đăng nhập lại tài khoản Admin!"}`,
         });
         return;
       }
@@ -167,7 +181,7 @@ export default function AdminAICopilot({
             ? " (đã tự động kiểm tra & trừ tồn kho theo cờ stock_deducted)"
             : "";
       appendBot({
-        text: `✅ **${labelAction || "Đã cập nhật"} đơn ${order.order_code}** sang trạng thái **${newStatus}**${stockNote}! Dữ liệu Bảng Quản Trị đã được làm mới.`,
+        text: `✅ **${labelAction || "Đã cập nhật"} đơn ${order.order_code}** sang trạng thái **${newStatus}**${stockNote}! Bảng Quản Trị đã đồng bộ ngay.`,
       });
     } catch {
       appendBot({ text: "⚠️ Lỗi kết nối máy chủ khi cập nhật trạng thái đơn hàng." });
@@ -176,7 +190,7 @@ export default function AdminAICopilot({
     }
   };
 
-  // Gọi API thật cập nhật giá hoặc tồn kho sản phẩm
+  // Gọi API thật cập nhật giá / tồn kho / trạng thái sản phẩm
   const executeProductUpdate = async (product, patch, summaryText) => {
     if (!product) return;
     setIsBusy(true);
@@ -196,6 +210,7 @@ export default function AdminAICopilot({
         });
         return;
       }
+      setEditPriceDraft(null);
       onRefreshAll();
       appendBot({ text: `✅ ${summaryText} — Đã đồng bộ ngay lên cửa hàng & Florist AI!` });
     } catch {
@@ -219,7 +234,7 @@ export default function AdminAICopilot({
       }
       onRefreshAll();
       appendBot({
-        text: `✅ Đã ẩn (xóa mềm) **${product.name}** (ID #${product.id}) khỏi cửa hàng nhưng vẫn giữ toàn vẹn lịch sử đơn hàng cũ!`,
+        text: `✅ Đã ẩn (xóa mềm) **${product.name}** (ID #${product.id}) khỏi cửa hàng nhưng vẫn bảo toàn lịch sử đơn hàng cũ!`,
       });
     } catch {
       appendBot({ text: "⚠️ Lỗi kết nối khi ẩn sản phẩm." });
@@ -275,7 +290,7 @@ export default function AdminAICopilot({
     }
   };
 
-  // Xử lý ngôn ngữ tự nhiên của Admin
+  // Xử lý ngôn ngữ tự nhiên + gọi Gemini Admin Copilot cho câu hỏi mở
   const handleAdminCommand = async (customCmd = null) => {
     const raw = (customCmd !== null ? customCmd : input).trim();
     if (!raw || isBusy) return;
@@ -284,23 +299,7 @@ export default function AdminAICopilot({
     setMessages((prev) => [...prev, { sender: "user", text: raw }]);
     const norm = normVi(raw);
 
-    // 1. RÀ SOÁT ĐƠN HÀNG CÓ VẤN ĐỀ / ĐƠN CHỜ DUYỆT
-    if (/(van de|ra soat|kiem tra don|don cho|can duyet|bat thuong|duyet don nao)/.test(norm) && !/dh[-_ ]?[a-z0-9]{4,10}/i.test(raw)) {
-      const flagged = auditOrders();
-      if (flagged.length === 0) {
-        appendBot({
-          text: `✨ Tuyệt vời! Toàn bộ **${adminOrders.length} đơn hàng** hiện tại đều hợp lệ, không có đơn nào chờ xác nhận hay thiếu tồn kho.`,
-        });
-      } else {
-        appendBot({
-          text: `🔍 Mình vừa rà soát **${adminOrders.length} đơn hàng** và phát hiện **${flagged.length} đơn cần Admin kiểm tra / duyệt**:`,
-          auditCards: flagged,
-        });
-      }
-      return;
-    }
-
-    // 2. DUYỆT TẤT CẢ ĐƠN CHỜ XÁC NHẬN
+    // 1. DUYỆT TẤT CẢ ĐƠN CHỜ XÁC NHẬN
     if (/(duyet tat ca|xac nhan tat ca|chap nhan tat ca)/.test(norm)) {
       const pending = adminOrders.filter((o) => o.status === "Chờ xác nhận");
       if (pending.length === 0) {
@@ -321,7 +320,7 @@ export default function AdminAICopilot({
           });
           if (res.ok) okCount++;
         } catch {
-          // ignore individual failure
+          // skip
         }
       }
       setIsBusy(false);
@@ -332,14 +331,14 @@ export default function AdminAICopilot({
       return;
     }
 
-    // 3. DUYỆT / CHẤP NHẬN THANH TOÁN / GIAO / HOÀN THÀNH / HỦY 1 ĐƠN CỤ THỂ THEO MÃ DH-xxxx
+    // 2. XỬ LÝ 1 ĐƠN CỤ THỂ KHI CÓ MÃ DH-xxxx
     const codeMatch = raw.match(/DH[-_ ]?([A-Za-z0-9]{4,10})/i);
     if (codeMatch) {
       const codeUpper = `DH-${codeMatch[1].toUpperCase()}`;
       const targetOrder = adminOrders.find((o) => (o.order_code || "").toUpperCase() === codeUpper);
       if (!targetOrder) {
         appendBot({
-          text: `⚠️ Không tìm thấy mã đơn **${codeUpper}** trong hệ thống. Các mã đơn hiện có: ${adminOrders.slice(0, 5).map((o) => o.order_code).join(", ")}.`,
+          text: `⚠️ Không tìm thấy mã đơn **${codeUpper}** trong hệ thống. Các mã đơn hiện có: ${adminOrders.slice(0, 6).map((o) => o.order_code).join(", ") || "chưa có đơn"}.`,
         });
         return;
       }
@@ -359,7 +358,6 @@ export default function AdminAICopilot({
         await executeOrderStatus(targetOrder, "Đã xác nhận", "Đã duyệt & chấp nhận thanh toán");
         return;
       }
-      // Xem chi tiết đơn + nút thao tác nhanh
       appendBot({
         text: `📋 Chi tiết đơn **${targetOrder.order_code}** (${targetOrder.status}) — **${Number(targetOrder.total_amount || 0).toLocaleString("vi-VN")} đ**:`,
         auditCards: [{ order: targetOrder, issues: [`Trạng thái hiện tại: ${targetOrder.status}`] }],
@@ -367,8 +365,29 @@ export default function AdminAICopilot({
       return;
     }
 
-    // 4. THÊM SẢN PHẨM MỚI (tự tách tên, giá, tồn kho, dịp hoặc mở form nhanh trong chat)
-    if (/(them san pham|them hoa|tao san pham|them mau hoa|bo hoa moi)/.test(norm)) {
+    // 3. RÀ SOÁT / DUYỆT ĐƠN / CHẤP NHẬN THANH TOÁN / XEM ĐƠN HÀNG (KHÔNG CẦN GÕ MÃ DH-xxxx)
+    if (/(van de|ra soat|kiem tra don|duyet don|xem don|don cho|can duyet|bat thuong|chap nhan thanh toan|dong y thanh toan|thanh toan|co don nao|danh sach don|don hang)/.test(norm)) {
+      if (onSwitchAdminTab) onSwitchAdminTab("orders");
+      const flagged = auditOrders(false);
+      if (flagged.length > 0) {
+        const hasPending = flagged.some((f) => f.order.status === "Chờ xác nhận");
+        appendBot({
+          text: `🔍 Mình đã rà soát **${adminOrders.length} đơn hàng** — có **${flagged.length} đơn cần Admin kiểm tra / duyệt thanh toán** (bấm trực tiếp nút trên từng đơn để xử lý ngay):`,
+          auditCards: flagged,
+          showApproveAll: hasPending,
+        });
+      } else {
+        const allCards = auditOrders(true).slice(0, 5);
+        appendBot({
+          text: `✨ Toàn bộ **${adminOrders.length} đơn hàng** đều hợp lệ, không có đơn nào chờ duyệt hay thiếu kho! Dưới đây là danh sách đơn gần nhất để bạn cập nhật tiến độ nếu cần:`,
+          auditCards: allCards,
+        });
+      }
+      return;
+    }
+
+    // 4. THÊM SẢN PHẨM MỚI
+    if (/(them san pham|them hoa|tao san pham|them mau|bo hoa moi|tao hoa|nhap san pham)/.test(norm)) {
       const priceVal = parsePriceValue(raw);
       const stockMatch = norm.match(/(?:ton kho|kho|so luong|sl)\s*[:=]?\s*(\d{1,4})/);
       const stockVal = stockMatch ? stockMatch[1] : "15";
@@ -379,12 +398,11 @@ export default function AdminAICopilot({
       else if (norm.includes("tot nghiep")) occ = "Tốt nghiệp";
       else if (norm.includes("chia buon")) occ = "Chia buồn";
 
-      // Bóc tên sản phẩm sau "thêm sản phẩm / thêm hoa" cho tới trước "giá / tồn / dịp"
       let extractedName = "";
-      const nameMatch = raw.match(/(?:thêm\s+sản\s+phẩm|thêm\s+mẫu\s+hoa|thêm\s+hoa|tạo\s+sản\s+phẩm)\s+(.+?)(?=\s+(?:giá|tồn|kho|dịp|số\s+lượng)|$)/i);
+      const nameMatch = raw.match(/(?:thêm\s+sản\s+phẩm|thêm\s+mẫu\s+hoa|thêm\s+mẫu|thêm\s+hoa|tạo\s+sản\s+phẩm|tạo\s+hoa)\s+(.+?)(?=\s+(?:giá|tồn|kho|dịp|số\s+lượng)|$)/i);
       if (nameMatch && nameMatch[1]) {
         const cleaned = nameMatch[1].replace(/^[:\-"“]+|["”\s]+$/g, "").trim();
-        if (cleaned.length >= 3 && !/^mới$/i.test(cleaned)) {
+        if (cleaned.length >= 3 && !/^(mới|hoa mới)$/i.test(cleaned)) {
           extractedName = cleaned;
         }
       }
@@ -402,6 +420,7 @@ export default function AdminAICopilot({
         return;
       }
 
+      setEditPriceDraft(null);
       setAddProductDraft({
         name: extractedName,
         price: priceVal ? String(priceVal) : "550000",
@@ -413,55 +432,72 @@ export default function AdminAICopilot({
       });
       appendBot({
         text:
-          "➕ Mình đã mở sẵn **Phiếu Thêm Sản Phẩm Nhanh** ngay bên dưới!\n" +
-          "Bạn có thể điền tên hoa, giá, tồn kho rồi bấm **Lưu sản phẩm**, hoặc nhắn 1 câu kiểu: `Thêm sản phẩm Hoa Hồng Nhung VIP giá 650k tồn kho 15 dịp Tình yêu` nhé!",
+          "➕ Mình đã mở sẵn **Phiếu Thêm Sản Phẩm Mới** ngay bên dưới!\n" +
+          "Bạn chỉ cần điền tên hoa, giá, tồn kho rồi bấm **Lưu sản phẩm vào kho** (hoặc nhắn 1 dòng: `Thêm sản phẩm Hoa Hồng VIP giá 650k tồn kho 15 dịp Tình yêu`).",
       });
       return;
     }
 
-    // 5. ĐIỀU CHỈNH GIÁ BÁN (vd: "đổi giá ID 1 thành 480k", "sửa giá Bó hoa Sinh Nhật Ngọt Ngào thành 490000")
-    if (/(doi gia|sua gia|chinh gia|cap nhat gia|giam gia|tang gia)/.test(norm)) {
-      const targetProd = findProductFromText(raw);
-      // Lấy giá sau chữ "thành / là / =" hoặc số giá cuối câu
+    // 5. ĐIỀU CHỈNH GIÁ BÁN (hỗ trợ cả lệnh trực tiếp lẫn mở Phiếu Chỉnh Giá ngay trong chat!)
+    if (/(doi gia|sua gia|chinh gia|cap nhat gia|giam gia|tang gia|dieu chinh gia)/.test(norm)) {
+      const matches = findMatchingProducts(raw);
       const afterTarget = raw.split(/(?:thành|thanh|là|la|=|:)/i).pop() || raw;
       const newPrice = parsePriceValue(afterTarget) || parsePriceValue(raw);
-      if (!targetProd) {
+
+      if (matches.length >= 1 && newPrice && newPrice > 0) {
+        const targetProd = matches[0];
+        await executeProductUpdate(
+          targetProd,
+          { price: newPrice },
+          `Đã điều chỉnh giá **${targetProd.name}** (ID #${targetProd.id}): **${Number(targetProd.price).toLocaleString("vi-VN")} đ → ${newPrice.toLocaleString("vi-VN")} đ**`
+        );
+        return;
+      }
+
+      // Mở ngay Phiếu Chỉnh Giá & Tồn Kho tương tác cho Admin chọn hoa
+      const defaultProd = matches[0] || adminProducts[0];
+      if (defaultProd) {
+        setAddProductDraft(null);
+        setEditPriceDraft({
+          productId: defaultProd.id,
+          price: String(newPrice || defaultProd.price),
+          stock_quantity: String(defaultProd.stock_quantity ?? 10),
+        });
         appendBot({
           text:
-            "⚠️ Mình chưa rõ bạn muốn đổi giá bó hoa nào. Bạn ghi kèm **ID** hoặc **tên bó hoa** giúp mình nhé!\n" +
-            "Ví dụ: `Đổi giá ID 1 thành 480k` hoặc `Sửa giá Bó hoa Sinh Nhật Ngọt Ngào thành 490000`.",
+            "🏷️ Mình đã mở sẵn **Phiếu Điều Chỉnh Giá & Tồn Kho** ngay bên dưới! Bạn chọn mẫu hoa, sửa giá/tồn kho rồi bấm **Lưu cập nhật** (hoặc gõ nhanh `Đổi giá ID 1 thành 480k`).",
         });
         return;
       }
-      if (!newPrice || newPrice <= 0) {
-        appendBot({
-          text: `Bạn muốn đổi giá **${targetProd.name}** (hiện tại **${Number(targetProd.price).toLocaleString("vi-VN")} đ**) thành bao nhiêu? Ví dụ: \`Đổi giá ID ${targetProd.id} thành 490k\`.`,
-        });
-        return;
-      }
-      await executeProductUpdate(
-        targetProd,
-        { price: newPrice },
-        `Đã điều chỉnh giá **${targetProd.name}** (ID #${targetProd.id}): **${Number(targetProd.price).toLocaleString("vi-VN")} đ → ${newPrice.toLocaleString("vi-VN")} đ**`
-      );
-      return;
     }
 
-    // 6. NHẬP THÊM / CẬP NHẬT TỒN KHO (vd: "nhập thêm 10 bó ID 3", "cập nhật tồn kho ID 2 thành 25")
+    // 6. NHẬP THÊM / CẬP NHẬT TỒN KHO
     if (/(nhap them|cong them|bo sung kho|cap nhat ton|sua ton|dat ton|chinh kho)/.test(norm)) {
-      const targetProd = findProductFromText(raw);
+      const matches = findMatchingProducts(raw);
+      const targetProd = matches[0];
       if (!targetProd) {
-        appendBot({
-          text: "⚠️ Bạn ghi kèm **ID** hoặc **tên bó hoa** cần cập nhật tồn kho nhé! Ví dụ: `Nhập thêm 10 bó cho ID 3` hoặc `Cập nhật tồn kho ID 1 thành 25`.",
-        });
-        return;
+        const defaultProd = adminProducts[0];
+        if (defaultProd) {
+          setAddProductDraft(null);
+          setEditPriceDraft({
+            productId: defaultProd.id,
+            price: String(defaultProd.price),
+            stock_quantity: String(defaultProd.stock_quantity ?? 10),
+          });
+          appendBot({ text: "📦 Mình mở sẵn **Phiếu Điều Chỉnh Giá & Tồn Kho** bên dưới để bạn chọn mẫu hoa và nhập số lượng mới nhé!" });
+          return;
+        }
       }
       const isAdd = /(nhap them|cong them|bo sung)/.test(norm);
-      // Bỏ phần ID #x để không nhầm số ID là số lượng
       const withoutId = norm.replace(/(?:id|#)\s*\d+/g, "");
       const numMatch = withoutId.match(/\b(\d{1,4})\b/);
       if (!numMatch) {
-        appendBot({ text: `Bạn muốn cập nhật số lượng tồn kho cho **${targetProd.name}** là bao nhiêu bó?` });
+        setEditPriceDraft({
+          productId: targetProd.id,
+          price: String(targetProd.price),
+          stock_quantity: String(targetProd.stock_quantity ?? 10),
+        });
+        appendBot({ text: `📦 Bạn điền số lượng tồn kho mới cho **${targetProd.name}** vào phiếu bên dưới nhé!` });
         return;
       }
       const val = parseInt(numMatch[1], 10);
@@ -475,10 +511,14 @@ export default function AdminAICopilot({
     }
 
     // 7. ẨN / MỞ BÁN LẠI SẢN PHẨM (XÓA MỀM)
-    if (/(an san pham|xoa mem|an hoa|ngung ban|mo ban lai|khoi phuc)/.test(norm)) {
-      const targetProd = findProductFromText(raw);
+    if (/(an san pham|xoa mem|xoa san pham|an hoa|ngung ban|mo ban lai|khoi phuc)/.test(norm)) {
+      const matches = findMatchingProducts(raw);
+      const targetProd = matches[0];
       if (!targetProd) {
-        appendBot({ text: "⚠️ Bạn nêu rõ **ID** hoặc **tên bó hoa** cần ẩn / khôi phục nhé! Ví dụ: `Ẩn sản phẩm ID 5` hoặc `Mở bán lại ID 5`." });
+        appendBot({
+          text: "🗑️ Bạn ghi kèm **ID** hoặc **tên bó hoa** cần ẩn/mở bán lại (ví dụ: `Ẩn sản phẩm ID 5` hoặc `Mở bán lại ID 5`), hoặc xem nhanh 5 sản phẩm đầu bên dưới:",
+          stockItems: adminProducts.slice(0, 5),
+        });
         return;
       }
       if (/(mo ban lai|khoi phuc)/.test(norm)) {
@@ -493,20 +533,17 @@ export default function AdminAICopilot({
       return;
     }
 
-    // 8. KIỂM TRA TỒN KHO (CHUNG HOẶC ĐÍCH DANH 1 MẪU HOA)
-    if (/(ton kho|trong kho|het hang|sap het|con bao nhieu|kiem tra kho|con khong)/.test(norm)) {
-      const specific = findProductFromText(raw);
-      if (specific) {
+    // 8. KIỂM TRA TỒN KHO (CHUNG HOẶC ĐÍCH DANH LOÀI HOA)
+    if (/(ton kho|trong kho|het hang|sap het|con bao nhieu|kiem tra kho|con khong|con hang|xem kho)/.test(norm)) {
+      const matches = findMatchingProducts(raw);
+      if (matches.length > 0 && !/(kiem tra kho|kiem tra ton kho|xem kho|kho hoa|sap het|het hang|trong kho con)/.test(norm)) {
         appendBot({
-          text:
-            `📦 **${specific.name}** (ID #${specific.id}):\n` +
-            `• Tồn kho hiện tại: **${specific.stock_quantity} bó**\n` +
-            `• Giá bán: **${Number(specific.price).toLocaleString("vi-VN")} đ**\n` +
-            `• Trạng thái: **${specific.is_active === false ? "Đã ẩn" : "Đang mở bán"}**`,
-          stockItems: [specific],
+          text: `📦 Tìm thấy **${matches.length} mẫu hoa** khớp yêu cầu (bấm **+10 bó** để nhập kho nhanh):`,
+          stockItems: matches.slice(0, 5),
         });
         return;
       }
+      if (onSwitchAdminTab) onSwitchAdminTab("products");
       const activeList = adminProducts.filter((p) => p.is_active !== false);
       const outOfStock = activeList.filter((p) => Number(p.stock_quantity) <= 0);
       const lowStock = activeList.filter((p) => Number(p.stock_quantity) > 0 && Number(p.stock_quantity) <= 6);
@@ -515,14 +552,14 @@ export default function AdminAICopilot({
       const fallbackLowest =
         showItems.length > 0
           ? showItems
-          : [...activeList].sort((a, b) => a.stock_quantity - b.stock_quantity).slice(0, 4);
+          : [...activeList].sort((a, b) => a.stock_quantity - b.stock_quantity).slice(0, 5);
 
       appendBot({
         text:
           `📦 **Báo cáo kho hoa Smart Flower:**\n` +
           `• Đang mở bán: **${activeList.length}/${adminProducts.length} mẫu** (tổng **${totalUnits} bó** trong kho)\n` +
           `• Hết hàng (0 bó): **${outOfStock.length} mẫu** • Sắp hết (≤ 6 bó): **${lowStock.length} mẫu**\n` +
-          `Danh sách mẫu có tồn kho thấp nhất (bấm **+10 bó** để nhập kho nhanh):`,
+          `Các mẫu tồn kho thấp nhất (bấm **+10 bó** để nhập thêm ngay):`,
         stockItems: fallbackLowest,
       });
       return;
@@ -548,17 +585,53 @@ export default function AdminAICopilot({
       return;
     }
 
-    // 10. HƯỚNG DẪN CÁC LỆNH ADMIN AI HỖ TRỢ
-    appendBot({
-      text:
-        "Mình là **Admin AI Copilot**, bạn có thể ra lệnh trực tiếp cho mình bằng tiếng Việt tự nhiên:\n" +
-        "• `Rà soát đơn có vấn đề` — kiểm tra đơn chờ duyệt, thiếu tồn kho, sai SĐT\n" +
-        "• `Duyệt đơn DH-2881` / `Chấp nhận thanh toán đơn DH-2881` / `Hủy đơn DH-2881`\n" +
-        "• `Kiểm tra kho` / `Tồn kho ID 3` / `Nhập thêm 10 bó ID 3`\n" +
-        "• `Đổi giá ID 1 thành 480k`\n" +
-        "• `Thêm sản phẩm Hoa Hồng VIP giá 650k tồn kho 15 dịp Tình yêu`\n" +
-        "• `Báo cáo doanh thu`",
-    });
+    // 10. CÂU HỎI MỞ / TƯ VẤN QUẢN TRỊ -> GỌI GEMINI ADMIN COPILOT THẬT QUA /api/chat/
+    setIsBusy(true);
+    try {
+      const activeList = adminProducts.filter((p) => p.is_active !== false);
+      const lowStockCount = activeList.filter((p) => Number(p.stock_quantity) <= 6).length;
+      const pendingList = adminOrders.filter((o) => o.status === "Chờ xác nhận").map((o) => `${o.order_code} (${Number(o.total_amount).toLocaleString("vi-VN")}đ)`).join(", ");
+      const validRev = adminOrders.filter((o) => o.status !== "Đã hủy").reduce((s, o) => s + Number(o.total_amount || 0), 0);
+
+      const res = await fetch(`${backendUrl}/api/chat/`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${authToken}`,
+        },
+        body: JSON.stringify({
+          mode: "admin_copilot",
+          message: raw,
+          admin_context: {
+            total_orders: adminOrders.length,
+            pending_orders: pendingList || "không có",
+            total_revenue: validRev,
+            active_products: activeList.length,
+            low_stock_count: lowStockCount,
+          },
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.reply) {
+        appendBot({ text: data.reply.replace(/\[SUGGESTED_FLOWERS:\s*[\d,\s]+\]/g, "").trim() });
+      } else {
+        appendBot({
+          text:
+            "Mình sẵn sàng hỗ trợ Quản Trị Viên! Bạn có thể bấm nhanh hoặc nhắn:\n" +
+            "• `Rà soát đơn có vấn đề` / `Duyệt đơn`\n" +
+            "• `Kiểm tra kho` / `Hoa tulip còn không`\n" +
+            "• `Điều chỉnh giá` / `Đổi giá ID 1 thành 480k`\n" +
+            "• `Thêm sản phẩm mới` / `Báo cáo doanh thu`",
+        });
+      }
+    } catch {
+      appendBot({
+        text:
+          "Mình sẵn sàng hỗ trợ Quản Trị Viên! Bạn hãy thử bấm các nút nhanh như **Rà soát đơn**, **Kiểm tra kho**, **Điều chỉnh giá**, **Thêm sản phẩm** nhé!",
+      });
+    } finally {
+      setIsBusy(false);
+    }
   };
 
   const renderBoldText = (text) =>
@@ -636,14 +709,16 @@ export default function AdminAICopilot({
           <div key={idx} className={`message ${m.sender === "user" ? "user admin-user-msg" : "bot"}`}>
             <div>{renderBoldText(m.text)}</div>
 
-            {/* Các nút lệnh nhanh ở lời chào */}
             {m.isWelcome && (
               <div className="quick-prompts" style={{ marginTop: "8px" }}>
                 <button type="button" className="prompt-chip admin-chip" onClick={() => handleAdminCommand("Rà soát đơn có vấn đề")}>
-                  🔍 Rà soát đơn có vấn đề
+                  🔍 Rà soát & duyệt đơn
                 </button>
                 <button type="button" className="prompt-chip admin-chip" onClick={() => handleAdminCommand("Kiểm tra tồn kho")}>
                   📦 Kiểm tra kho hoa
+                </button>
+                <button type="button" className="prompt-chip admin-chip" onClick={() => handleAdminCommand("Điều chỉnh giá")}>
+                  🏷️ Điều chỉnh giá
                 </button>
                 <button type="button" className="prompt-chip admin-chip" onClick={() => handleAdminCommand("Thêm sản phẩm mới")}>
                   ➕ Thêm sản phẩm
@@ -654,9 +729,19 @@ export default function AdminAICopilot({
               </div>
             )}
 
-            {/* Thẻ rà soát đơn hàng kèm nút duyệt / chấp nhận thanh toán / hủy 1 chạm */}
             {m.auditCards && m.auditCards.length > 0 && (
               <div className="admin-ai-card-list">
+                {m.showApproveAll && (
+                  <button
+                    type="button"
+                    className="admin-ai-btn approve"
+                    style={{ width: "100%", padding: "7px 10px" }}
+                    disabled={isBusy}
+                    onClick={() => handleAdminCommand("Duyệt tất cả đơn chờ")}
+                  >
+                    ⚡ Duyệt & chấp nhận thanh toán tất cả đơn chờ
+                  </button>
+                )}
                 {m.auditCards.map(({ order, issues }) => (
                   <div key={order.id} className="admin-ai-order-card">
                     <div className="admin-ai-order-top">
@@ -723,7 +808,6 @@ export default function AdminAICopilot({
               </div>
             )}
 
-            {/* Thẻ tồn kho kèm nút nhập thêm +10 bó 1 chạm */}
             {m.stockItems && m.stockItems.length > 0 && (
               <div className="admin-ai-card-list">
                 {m.stockItems.map((prod) => (
@@ -737,20 +821,37 @@ export default function AdminAICopilot({
                         Tồn: {prod.stock_quantity} bó • {Number(prod.price).toLocaleString("vi-VN")} đ
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      className="admin-ai-btn approve"
-                      disabled={isBusy}
-                      onClick={() =>
-                        executeProductUpdate(
-                          prod,
-                          { stock_quantity: Number(prod.stock_quantity || 0) + 10 },
-                          `Đã nhập thêm 10 bó cho **${prod.name}** (${prod.stock_quantity} → ${Number(prod.stock_quantity || 0) + 10} bó)`
-                        )
-                      }
-                    >
-                      +10 bó
-                    </button>
+                    <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+                      <button
+                        type="button"
+                        className="admin-ai-btn approve"
+                        disabled={isBusy}
+                        onClick={() =>
+                          executeProductUpdate(
+                            prod,
+                            { stock_quantity: Number(prod.stock_quantity || 0) + 10 },
+                            `Đã nhập thêm 10 bó cho **${prod.name}** (${prod.stock_quantity} → ${Number(prod.stock_quantity || 0) + 10} bó)`
+                          )
+                        }
+                      >
+                        +10 bó
+                      </button>
+                      <button
+                        type="button"
+                        className="admin-ai-btn done"
+                        disabled={isBusy}
+                        onClick={() => {
+                          setAddProductDraft(null);
+                          setEditPriceDraft({
+                            productId: prod.id,
+                            price: String(prod.price),
+                            stock_quantity: String(prod.stock_quantity ?? 10),
+                          });
+                        }}
+                      >
+                        🏷️ Giá
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -758,7 +859,80 @@ export default function AdminAICopilot({
           </div>
         ))}
 
-        {/* Phiếu thêm sản phẩm mới tương tác ngay trong Admin AI Chat */}
+        {/* Phiếu điều chỉnh giá & tồn kho tương tác */}
+        {editPriceDraft && (
+          <div className="chat-inline-order-card" style={{ borderColor: "#0284c7", background: "#f0f9ff" }}>
+            <div className="chat-inline-order-title" style={{ color: "#0369a1" }}>
+              <span>🏷️ Điều Chỉnh Giá & Tồn Kho</span>
+              <button
+                type="button"
+                onClick={() => setEditPriceDraft(null)}
+                style={{ border: "none", background: "transparent", color: "#b91c1c", cursor: "pointer", fontSize: "12px", fontWeight: 700 }}
+              >
+                ✕ Hủy
+              </button>
+            </div>
+            <div className="chat-inline-order-fields">
+              <select
+                value={editPriceDraft.productId}
+                onChange={(e) => {
+                  const selId = Number(e.target.value);
+                  const found = adminProducts.find((p) => p.id === selId);
+                  setEditPriceDraft({
+                    productId: selId,
+                    price: String(found ? found.price : ""),
+                    stock_quantity: String(found ? found.stock_quantity : 0),
+                  });
+                }}
+                style={{ padding: "7px 10px", borderRadius: "9px", border: "1px solid #bae6fd", fontSize: "12px", background: "#fff" }}
+              >
+                {adminProducts.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    #{p.id} — {p.name} ({Number(p.price).toLocaleString("vi-VN")} đ)
+                  </option>
+                ))}
+              </select>
+              <div style={{ display: "flex", gap: "6px" }}>
+                <input
+                  type="text"
+                  placeholder="Giá mới (VNĐ)"
+                  value={editPriceDraft.price}
+                  onChange={(e) => setEditPriceDraft((d) => ({ ...d, price: e.target.value }))}
+                />
+                <input
+                  type="text"
+                  placeholder="Tồn kho mới"
+                  value={editPriceDraft.stock_quantity}
+                  onChange={(e) => setEditPriceDraft((d) => ({ ...d, stock_quantity: e.target.value }))}
+                />
+              </div>
+            </div>
+            <button
+              type="button"
+              className="chat-inline-order-submit"
+              style={{ background: "linear-gradient(135deg, #0369a1 0%, #0284c7 100%)" }}
+              disabled={isBusy}
+              onClick={() => {
+                const target = adminProducts.find((p) => p.id === Number(editPriceDraft.productId));
+                const pVal = parsePriceValue(editPriceDraft.price) || Number(editPriceDraft.price);
+                const sVal = Math.max(0, Math.floor(Number(editPriceDraft.stock_quantity) || 0));
+                if (!target || !pVal || pVal <= 0) {
+                  appendBot({ text: "⚠️ Giá bán mới phải là số lớn hơn 0 nhé!" });
+                  return;
+                }
+                executeProductUpdate(
+                  target,
+                  { price: pVal, stock_quantity: sVal },
+                  `Đã cập nhật **${target.name}** (ID #${target.id}): Giá **${pVal.toLocaleString("vi-VN")} đ**, Tồn kho **${sVal} bó**`
+                );
+              }}
+            >
+              {isBusy ? "Đang cập nhật..." : "💾 Lưu cập nhật ngay"}
+            </button>
+          </div>
+        )}
+
+        {/* Phiếu thêm sản phẩm mới tương tác */}
         {addProductDraft && (
           <div className="chat-inline-order-card" style={{ borderColor: "#059669", background: "#f0fdf4" }}>
             <div className="chat-inline-order-title" style={{ color: "#065f46" }}>
@@ -818,7 +992,7 @@ export default function AdminAICopilot({
 
         {isBusy && (
           <div className="message bot" style={{ fontStyle: "italic", color: "#047857" }}>
-            🛡️ Admin AI đang xử lý dữ liệu hệ thống...
+            🛡️ Admin AI đang xử lý yêu cầu...
           </div>
         )}
         <div ref={endRef} />
@@ -828,7 +1002,7 @@ export default function AdminAICopilot({
         <input
           type="text"
           className="chat-input"
-          placeholder="Lệnh Admin: Duyệt đơn, Kiểm tra kho, Đổi giá ID 1..."
+          placeholder="Nhắn Admin AI: Duyệt đơn, Kiểm tra kho, Đổi giá..."
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && handleAdminCommand()}

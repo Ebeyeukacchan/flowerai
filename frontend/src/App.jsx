@@ -631,6 +631,7 @@ export default function App() {
 
   useEffect(() => {
     if (viewMode === "admin") {
+      setIsChatOpen(false);
       if (authUser?.role !== "admin") {
         setViewMode("shop");
         openAuthModal("admin", "login");
@@ -640,12 +641,15 @@ export default function App() {
         fetchAdminStats(statsDays);
       }
     } else if (viewMode === "myOrders") {
+      setIsAdminAiOpen(false);
       if (!authUser) {
         setViewMode("shop");
         openAuthModal("customer", "login");
       } else {
         fetchMyOrders();
       }
+    } else {
+      setIsAdminAiOpen(false);
     }
   }, [viewMode, authUser, authToken, statsDays]);
 
@@ -2899,8 +2903,8 @@ export default function App() {
         </div>
       )}
 
-      {/* 9. CHATBOT WINDOW (TỐC ĐỘ SIÊU NHANH & SẠCH ĐẸP TUYỆT ĐỐI) */}
-      {isChatOpen && (
+      {/* 9. CHATBOT WINDOW (CHỈ HIỆN FLORIST AI KHÁCH HÀNG KHI KHÔNG Ở TRANG QUẢN TRỊ) */}
+      {isChatOpen && viewMode !== "admin" && (
         <div className="chat-window">
           <div className="chat-header">
             <div>
