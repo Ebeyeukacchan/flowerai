@@ -3413,3 +3413,127 @@ h1, h2, h3, .font-serif {
   gap: 3px;
   line-height: 1.45;
 }
+
+
+/* ============================================================================
+   ADMIN AI COPILOT STYLES (EMERALD BOTANICAL MANAGEMENT THEME)
+   ============================================================================ */
+.admin-ai-fab {
+  background: linear-gradient(135deg, #064e3b 0%, #059669 100%) !important;
+  box-shadow: 0 10px 24px rgba(5, 150, 105, 0.35) !important;
+}
+
+.admin-ai-header {
+  background: linear-gradient(135deg, #064e3b 0%, #047857 100%) !important;
+}
+
+.message.user.admin-user-msg {
+  background: linear-gradient(135deg, #065f46 0%, #059669 100%) !important;
+}
+
+.prompt-chip.admin-chip {
+  background: #ecfdf5 !important;
+  color: #065f46 !important;
+  border: 1px solid #a7f3d0 !important;
+}
+
+.prompt-chip.admin-chip:hover {
+  background: #d1fae5 !important;
+}
+
+.admin-ai-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.admin-ai-order-card {
+  background: #ffffff;
+  border: 1.2px solid #cbd5e1;
+  border-left: 4px solid #059669;
+  border-radius: 12px;
+  padding: 9px 10px;
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.admin-ai-order-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #0f172a;
+}
+
+.admin-ai-price {
+  color: #be123c;
+  font-weight: 800;
+}
+
+.admin-ai-order-meta {
+  font-size: 11.2px;
+  color: #475569;
+}
+
+.admin-ai-issues {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 8px;
+  padding: 5px 8px;
+  font-size: 11.2px;
+  color: #92400e;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.admin-ai-action-row {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+
+.admin-ai-btn {
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: none;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.admin-ai-btn.approve {
+  background: #059669;
+  color: #ffffff;
+}
+
+.admin-ai-btn.ship {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fcd34d;
+}
+
+.admin-ai-btn.done {
+  background: #dbeafe;
+  color: #1e40af;
+  border: 1px solid #93c5fd;
+}
+
+.admin-ai-btn.cancel {
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #fca5a5;
+}
+
+.admin-ai-stock-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 6px 8px;
+}

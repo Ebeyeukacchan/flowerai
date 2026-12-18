@@ -40,6 +40,7 @@ import {
   Package,
   UserPlus
 } from 'lucide-react';
+import AdminAICopilot from './AdminAICopilot';
 
 const BACKEND_URL = import.meta.env.VITE_API_URL
   ? import.meta.env.VITE_API_URL.replace(/\/$/, "")
@@ -110,6 +111,7 @@ export default function App() {
   const [cart, setCart] = useState([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isChatOpen, setIsChatOpen] = useState(false);
+  const [isAdminAiOpen, setIsAdminAiOpen] = useState(false);
   
   // State Nhạc Nền Du Dương (Ambient Floral Music)
   const [isMusicPlaying, setIsMusicPlaying] = useState(false);
@@ -323,11 +325,12 @@ export default function App() {
       else if (isToolsOpen) setIsToolsOpen(false);
       else if (isCartOpen) setIsCartOpen(false);
       else if (isLeftSidebarOpen) setIsLeftSidebarOpen(false);
+      else if (isAdminAiOpen) setIsAdminAiOpen(false);
       else if (isChatOpen) setIsChatOpen(false);
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isAuthModalOpen, selectedFlowerDetail, isToolsOpen, isCartOpen, isLeftSidebarOpen, isChatOpen]);
+  }, [isAuthModalOpen, selectedFlowerDetail, isToolsOpen, isCartOpen, isLeftSidebarOpen, isAdminAiOpen, isChatOpen]);
 
   // Đồng bộ tuyệt đối trạng thái phát/tạm dừng với thẻ <audio> thực tế
   const toggleMusic = (e) => {
@@ -2022,7 +2025,16 @@ export default function App() {
               </h1>
               <p style={{ color: '#64748b' }}>Quản lý đơn hàng, danh mục sản phẩm hoa, tồn kho tự động và biểu đồ doanh thu</p>
             </div>
-            <div style={{ display: 'flex', gap: '10px' }}>
+            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="hero-btn-primary"
+                style={{ background: 'linear-gradient(135deg, #065f46 0%, #059669 100%)' }}
+                onClick={() => { setIsChatOpen(false); setIsAdminAiOpen(true); }}
+              >
+                <ShieldCheck size={16} />
+                <span>Trợ Lý Quản Trị AI</span>
+              </button>
               <button className="hero-btn-outline" onClick={() => setViewMode("shop")}>
                 <Store size={16} />
                 <span>Xem Cửa Hàng</span>
@@ -2474,17 +2486,37 @@ export default function App() {
         </main>
       )}
 
-      {/* 7. NÚT NỔI CHAT FLORIST AI GÓC DƯỚI BÊN PHẢI (GỌN GÀNG, KHÔNG CHE SẢN PHẨM) */}
-      {!isChatOpen && (
-        <button
-          className="floating-ai-chat-fab"
-          onClick={() => setIsChatOpen(true)}
-          title="Trò chuyện cùng Florist AI"
-          aria-label="Mở chat Florist AI"
-        >
-          <MessageCircle size={20} />
-          <span>Florist AI</span>
-        </button>
+      {/* 7. NÚT NỔI CHAT AI GÓC DƯỚI BÊN PHẢI (TÁCH BIỆT THEO VAI TRÒ: ADMIN AI vs FLORIST AI KHÁCH HÀNG) */}
+      {viewMode === "admin" && authUser?.role === "admin" ? (
+        <AdminAICopilot
+          isOpen={isAdminAiOpen}
+          onOpen={() => { setIsChatOpen(false); setIsAdminAiOpen(true); }}
+          onClose={() => setIsAdminAiOpen(false)}
+          backendUrl={BACKEND_URL}
+          authToken={authToken}
+          adminOrders={adminOrders}
+          adminProducts={adminProducts}
+          adminStats={adminStats}
+          onRefreshAll={() => {
+            fetchAdminOrders();
+            fetchAdminProducts();
+            fetchAdminStats(statsDays);
+            fetchStoreFlowers();
+          }}
+          onSwitchAdminTab={(tabId) => setAdminTab(tabId)}
+        />
+      ) : (
+        !isChatOpen && (
+          <button
+            className="floating-ai-chat-fab"
+            onClick={() => setIsChatOpen(true)}
+            title="Trò chuyện cùng Florist AI"
+            aria-label="Mở chat Florist AI"
+          >
+            <MessageCircle size={20} />
+            <span>Florist AI</span>
+          </button>
+        )
       )}
 
       {/* 8. MODAL BẢNG TIỆN ÍCH THÔNG MINH (SMART FLORAL HUB) */}
