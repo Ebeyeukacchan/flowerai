@@ -252,7 +252,7 @@ export default function App() {
   const [messages, setMessages] = useState([
     {
       sender: "bot",
-      text: "Xin chào bạn! Mình là Florist AI - Trợ lý hoa tươi thông minh của tiệm 🌸🌿\nBạn cần tư vấn hoa dịp sinh nhật, kỷ niệm, khai trương hoặc cần nhận diện loài hoa nào để mình hỗ trợ nhé!"
+      text: "Xin chào bạn! Mình là Florist AI - Trợ lý hoa tươi thông minh của tiệm 🌸🌿\nBạn cần tư vấn hoa dịp sinh nhật, kỷ niệm, khai trương? Hãy hỏi mình — sau khi có danh sách gợi ý, bạn chỉ cần nhắn \"mua loại đầu tiên\" để mình mở đúng mục hoa và đặt hàng hộ bạn luôn nhé!"
     }
   ]);
   const [inputMessage, setInputMessage] = useState("");
@@ -260,6 +260,59 @@ export default function App() {
   const [chatImage, setChatImage] = useState(null);
   const [chatImageName, setChatImageName] = useState("");
   const chatFileRef = useRef(null);
+  const chatEndRef = useRef(null);
+
+  // State AI Đặt Hàng Hộ & Điều hướng tới mục hoa
+  const [lastSuggestedFlowers, setLastSuggestedFlowers] = useState([]);
+  const [highlightedFlowerId, setHighlightedFlowerId] = useState(null);
+  const [chatOrderDraft, setChatOrderDraft] = useState(null);
+  // chatOrderDraft: { step: "ask_qty" | "ask_info", flower, quantity, customerName, customerPhone, deliveryAddress, cardMessage, paymentMethod }
+  const [isPlacingChatOrder, setIsPlacingChatOrder] = useState(false);
+
+  // Tự động cuộn khung chat xuống tin nhắn mới nhất
+  useEffect(() => {
+    if (isChatOpen && chatEndRef.current) {
+      chatEndRef.current.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [messages, isLoading, chatOrderDraft, isChatOpen]);
+
+  // Chuẩn hóa tiếng Việt không dấu để AI nhận diện ý định chọn hoa & đặt hộ chính xác
+  const normalizeViClient = (str) =>
+    (str || "")
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/đ/g, "d")
+      .trim();
+
+  // Điều hướng thẳng tới mục bó hoa đó trên cửa hàng + phát sáng nổi bật
+  const navigateToFlower = (flower, openDetailModal = false) => {
+    if (!flower) return;
+    setViewMode("shop");
+    setSearchTerm("");
+    setSelectedPriceRange("all");
+    // Chuyển bộ lọc dịp khớp với hoa (hoặc "Tất cả" để luôn thấy rõ bó hoa)
+    const occMatch = OCCASIONS.find(
+      (o) => o.name !== "Tất cả" && normalizeViClient(flower.occasion || "").includes(normalizeViClient(o.name))
+    );
+    setSelectedOccasion(occMatch ? occMatch.name : "Tất cả");
+    setHighlightedFlowerId(flower.id);
+
+    setTimeout(() => {
+      const el = document.getElementById(`flower-card-${flower.id}`);
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+      if (openDetailModal) {
+        setSelectedFlowerDetail(flower);
+        setDetailQty(1);
+      }
+    }, 140);
+
+    setTimeout(() => {
+      setHighlightedFlowerId((curr) => (curr === flower.id ? null : curr));
+    }, 5500);
+  };
 
   // Đóng nhanh Modal / Drawer / Florist AI bằng phím Escape
   useEffect(() => {
@@ -765,25 +818,419 @@ export default function App() {
     });
   };
 
-  // 6. Gửi tin nhắn tới AI Chatbot
+  // 6a. Helper khởi tạo đặt hàng hộ qua Florist AI + tự động mở đúng mục hoa
+  const startChatOrderForFlower = (flower, initialQty = null, appendUserEcho = null) => {
+    if (!flower) return;
+    navigateToFlower(flower, false);
+
+    const maxStock = Number(flower.stock_quantity ?? 20);
+    if (maxStock <= 0) {
+      const msgs = [];
+      if (appendUserEcho) msgs.push({ sender: "user", text: appendUserEcho });
+      msgs.push({
+        sender: "bot",
+        text: `Tiếc quá! Mẫu ${flower.name} hiện tạm hết hàng trong kho. Bạn chọn mẫu hoa khác trong danh sách gợi ý để mình đặt hộ nhé! 🌸`,
+      });
+      setMessages((prev) => [...prev, ...msgs]);
+      return;
+    }
+
+    const baseDraft = {
+      flower,
+      quantity: 1,
+      customerName: authUser?.full_name || customerName || "",
+      customerPhone: authUser?.phone || customerPhone || "",
+      deliveryAddress: authUser?.address || deliveryAddress || "",
+      cardMessage: cardMessage || "",
+      paymentMethod: "vietqr",
+    };
+
+    const msgs = [];
+    if (appendUserEcho) msgs.push({ sender: "user", text: appendUserEcho });
+
+    if (initialQty && initialQty >= 1) {
+      if (initialQty > maxStock) {
+        setChatOrderDraft({ ...baseDraft, step: "ask_qty" });
+        msgs.push({
+          sender: "bot",
+          text: `Mình đã mở đúng mục **${flower.name}** trên trang cho bạn xem rồi ạ! Hiện kho chỉ còn **${maxStock} bó**, bạn muốn đặt bao nhiêu bó (tối đa ${maxStock})?`,
+          focusFlower: flower,
+          quickQty: true,
+        });
+      } else {
+        const draftReady = { ...baseDraft, quantity: initialQty, step: "ask_info" };
+        setChatOrderDraft(draftReady);
+        const total = flower.price * initialQty;
+        msgs.push({
+          sender: "bot",
+          text:
+            `Dạ mình đã chọn **${initialQty} × ${flower.name}** (Tổng: **${total.toLocaleString("vi-VN")} đ**) và đưa bạn tới đúng mục bó hoa này trên trang rồi ạ! 🌸\n\n` +
+            `Bạn có thể **nhắn thông tin trực tiếp** (ví dụ: \`Nguyễn Lan, 0988123456, Đường Z115 Thái Nguyên, Chúc mẹ sinh nhật vui vẻ\`) **hoặc kiểm tra & bấm xác nhận ở phiếu đặt nhanh ngay bên dưới** nhé!`,
+          focusFlower: flower,
+        });
+      }
+    } else {
+      setChatOrderDraft({ ...baseDraft, step: "ask_qty" });
+      msgs.push({
+        sender: "bot",
+        text:
+          `Dạ mình đã chọn giúp bạn **${flower.name}** (giá **${flower.price.toLocaleString("vi-VN")} đ**, còn **${maxStock} bó**) và đã tự động đưa bạn tới đúng mục bó hoa này trên cửa hàng để xem kỹ hơn rồi ạ! 🌸\n\n` +
+          `Bạn muốn đặt **số lượng bao nhiêu bó** ạ?`,
+        focusFlower: flower,
+        quickQty: true,
+      });
+    }
+    setMessages((prev) => [...prev, ...msgs]);
+  };
+
+  // 6b. Chốt đơn hàng thật qua API từ Florist AI
+  const submitChatOrder = async (draftToSubmit) => {
+    if (!draftToSubmit || !draftToSubmit.flower) return;
+    const name = (draftToSubmit.customerName || "").trim();
+    const phone = (draftToSubmit.customerPhone || "").trim();
+    const addr = (draftToSubmit.deliveryAddress || "").trim();
+    const qty = Math.max(1, Number(draftToSubmit.quantity) || 1);
+
+    if (!name || !phone || !addr) {
+      const missing = [];
+      if (!name) missing.push("Họ tên người nhận");
+      if (!phone) missing.push("Số điện thoại");
+      if (!addr) missing.push("Địa chỉ giao hoa");
+      setMessages((prev) => [
+        ...prev,
+        {
+          sender: "bot",
+          text: `Mình vẫn còn thiếu: **${missing.join(", ")}**. Bạn bổ sung vào phiếu bên dưới hoặc nhắn thêm cho mình để hoàn tất đơn hàng nhé!`,
+        },
+      ]);
+      return;
+    }
+
+    setIsPlacingChatOrder(true);
+    const totalAmount = draftToSubmit.flower.price * qty;
+    try {
+      const res = await fetch(`${BACKEND_URL}/api/orders/`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+        },
+        body: JSON.stringify({
+          customer_name: name,
+          customer_phone: phone,
+          delivery_address: addr,
+          card_message: (draftToSubmit.cardMessage || "").trim(),
+          total_amount: totalAmount,
+          items: [
+            {
+              flower_id: draftToSubmit.flower.id,
+              flower_name: draftToSubmit.flower.name,
+              price: draftToSubmit.flower.price,
+              quantity: qty,
+            },
+          ],
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            sender: "bot",
+            text: `Ôi chưa thể tạo đơn hàng lúc này: ${data.detail || "Vui lòng kiểm tra lại thông tin và thử lại nhé!"}`,
+          },
+        ]);
+        return;
+      }
+
+      setChatOrderDraft(null);
+      fetchStoreFlowers();
+      if (authUser) fetchMyOrders();
+
+      setMessages((prev) => [
+        ...prev,
+        {
+          sender: "bot",
+          text: `🎉 **Đặt hàng thành công!** Florist AI đã tạo đơn **${data.order_code}** giúp bạn rồi ạ!`,
+          orderReceipt: {
+            order_code: data.order_code,
+            flower_name: draftToSubmit.flower.name,
+            quantity: qty,
+            total_amount: totalAmount,
+            customer_name: name,
+            customer_phone: phone,
+            delivery_address: addr,
+            card_message: (draftToSubmit.cardMessage || "").trim(),
+            payment_method: draftToSubmit.paymentMethod || "vietqr",
+          },
+        },
+      ]);
+    } catch {
+      setMessages((prev) => [
+        ...prev,
+        {
+          sender: "bot",
+          text: "Lỗi kết nối máy chủ khi tạo đơn hàng. Bạn thử bấm xác nhận lại sau ít giây nhé!",
+        },
+      ]);
+    } finally {
+      setIsPlacingChatOrder(false);
+    }
+  };
+
+  // 6c. Bóc tách thông tin giao nhận nếu khách nhắn tự nhiên trong chat
+  const extractOrderInfoFromText = (rawText, currentDraft) => {
+    const updated = { ...currentDraft };
+    const text = (rawText || "").trim();
+    const norm = normalizeViClient(text);
+
+    // Phương thức thanh toán
+    if (/(cod|tien mat|khi nhan)/.test(norm)) updated.paymentMethod = "cod";
+    else if (/(vietqr|chuyen khoan|qr|ngan hang)/.test(norm)) updated.paymentMethod = "vietqr";
+
+    // Số điện thoại (9-11 chữ số bắt đầu bằng 0 hoặc +84)
+    const phoneMatch = text.match(/(?:\+84|0)[\d.\-\s]{8,12}\d/);
+    if (phoneMatch) {
+      updated.customerPhone = phoneMatch[0].replace(/[^\d+]/g, "");
+    }
+
+    // Nếu khách gõ ngăn cách bằng dấu phẩy / gạch ngang / xuống dòng: Tên, SĐT, Địa chỉ, Lời chúc
+    const segments = text
+      .split(/[,;\n|]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    if (segments.length >= 2) {
+      const nonPhoneSegs = [];
+      for (const seg of segments) {
+        const sNorm = normalizeViClient(seg);
+        if (phoneMatch && seg.replace(/[^\d+]/g, "").includes(updated.customerPhone)) {
+          const rest = seg.replace(phoneMatch[0], "").replace(/^(sdt|so dien thoai|dien thoai|phone)[:\s-]*/i, "").trim();
+          if (rest && !updated.customerName && rest.length <= 40) updated.customerName = rest;
+          continue;
+        }
+        if (/^(cod|vietqr|chuyen khoan|tien mat)$/i.test(sNorm)) continue;
+        if (/^(loi chuc|thiep|ghi thiep)[:\s-]/i.test(sNorm)) {
+          updated.cardMessage = seg.replace(/^[^:]+:\s*/, "").trim();
+          continue;
+        }
+        if (/^(dia chi|giao toi|giao den|dc)[:\s-]/i.test(sNorm)) {
+          updated.deliveryAddress = seg.replace(/^[^:]+:\s*/, "").trim();
+          continue;
+        }
+        if (/^(ten|ho ten|nguoi nhan)[:\s-]/i.test(sNorm)) {
+          updated.customerName = seg.replace(/^[^:]+:\s*/, "").trim();
+          continue;
+        }
+        nonPhoneSegs.push(seg);
+      }
+
+      if (nonPhoneSegs.length > 0 && !updated.customerName) {
+        updated.customerName = nonPhoneSegs.shift();
+      }
+      if (nonPhoneSegs.length > 0 && !updated.deliveryAddress) {
+        updated.deliveryAddress = nonPhoneSegs.shift();
+      }
+      if (nonPhoneSegs.length > 0 && !updated.cardMessage) {
+        updated.cardMessage = nonPhoneSegs.join(", ");
+      }
+    } else if (!phoneMatch) {
+      // Nhắn từng trường một
+      if (!updated.customerName) updated.customerName = text;
+      else if (!updated.deliveryAddress) updated.deliveryAddress = text;
+      else if (!updated.cardMessage) updated.cardMessage = text;
+    }
+
+    return updated;
+  };
+
+  // 6d. Nhận diện ý định chọn mẫu hoa từ danh sách gợi ý (ví dụ: "mua loại đầu tiên", "chọn bó số 2")
+  const detectFlowerSelectionIntent = (rawText) => {
+    const norm = normalizeViClient(rawText);
+    const hasBuyVerb = /(mua|dat|chon|lay|chot|order|them)/.test(norm);
+    const hasOrdinal =
+      /(dau tien|thu nhat|thu 1|so 1|loai 1|bo 1|mau 1|cai dau|loai dau|bo dau|mau dau|thu hai|thu 2|so 2|loai 2|bo 2|mau 2|thu ba|thu 3|so 3|loai 3|bo 3|mau 3|cuoi cung|loai cuoi|bo cuoi)/.test(
+        norm
+      );
+
+    // Trích số lượng nếu khách nói kèm (vd: "mua 2 bó đầu tiên", "đặt 3 bó số 2")
+    let qty = null;
+    const qtyMatch = norm.match(/(?:mua|dat|lay|chon|order)\s*(\d{1,2})\s*(?:bo|gio|lang|ke|binh|hop|cai)?\b/);
+    if (qtyMatch) {
+      const parsed = parseInt(qtyMatch[1], 10);
+      if (parsed >= 1 && parsed <= 50) qty = parsed;
+    }
+
+    if (hasOrdinal && lastSuggestedFlowers.length > 0) {
+      let idx = -1;
+      if (/(dau tien|thu nhat|thu 1|so 1|loai 1|bo 1|mau 1|cai dau|loai dau|bo dau|mau dau)/.test(norm)) idx = 0;
+      else if (/(thu hai|thu 2|so 2|loai 2|bo 2|mau 2)/.test(norm)) idx = 1;
+      else if (/(thu ba|thu 3|so 3|loai 3|bo 3|mau 3)/.test(norm)) idx = 2;
+      else if (/(cuoi cung|loai cuoi|bo cuoi)/.test(norm)) idx = lastSuggestedFlowers.length - 1;
+
+      if (idx >= 0 && lastSuggestedFlowers[idx]) {
+        return { flower: lastSuggestedFlowers[idx], qty };
+      }
+    }
+
+    // Hoặc khách gọi đích danh tên bó hoa kèm động từ mua/đặt
+    if (hasBuyVerb && flowers.length > 0) {
+      const sortedFlowers = [...flowers].sort((a, b) => (b.name || "").length - (a.name || "").length);
+      for (const f of sortedFlowers) {
+        const fNorm = normalizeViClient(f.name);
+        if (fNorm.length >= 6 && norm.includes(fNorm)) {
+          return { flower: f, qty };
+        }
+      }
+    }
+
+    return null;
+  };
+
+  // 6. Gửi tin nhắn tới AI Chatbot (tích hợp đặt hàng hộ đa lượt + mở đúng mục hoa)
   const handleSendMessage = async (customText = null) => {
     const textToSend = customText || inputMessage;
     const imgToSend = chatImage;
     const imgNameToSend = chatImageName;
     if (!textToSend.trim() && !imgToSend) return;
-    if (isLoading) return;
+    if (isLoading || isPlacingChatOrder) return;
 
-    const userMsg = {
-      sender: "user",
-      text: textToSend.trim() || (imgToSend ? "Nhờ shop nhận diện giúp mình bông hoa trong ảnh này nhé! 🌸" : ""),
-      image: imgToSend
-    };
+    const cleanUserText =
+      textToSend.trim() || (imgToSend ? "Nhờ shop nhận diện giúp mình bông hoa trong ảnh này nhé! 🌸" : "");
+    const norm = normalizeViClient(cleanUserText);
 
-    setMessages(prev => [...prev, userMsg]);
+    // Clear input immediately
     if (!customText) setInputMessage("");
     setChatImage(null);
     setChatImageName("");
     if (chatFileRef.current) chatFileRef.current.value = "";
+
+    // A. Xử lý khi đang trong phiên ĐẶT HÀNG HỘ (không gửi ảnh)
+    if (!imgToSend && chatOrderDraft) {
+      // Hủy quy trình đặt hộ nếu khách đổi ý
+      if (/^(huy|thoi|khong mua nua|bo qua|chon lai|huy don|cancel)/.test(norm)) {
+        setChatOrderDraft(null);
+        setMessages((prev) => [
+          ...prev,
+          { sender: "user", text: cleanUserText },
+          {
+            sender: "bot",
+            text: "Dạ mình đã hủy phiếu đặt tạm cho bạn rồi ạ! Bạn muốn xem mẫu hoa khác hay cần tư vấn dịp nào cứ nhắn mình nhé 🌸",
+          },
+        ]);
+        return;
+      }
+
+      // Nếu khách hỏi chuyển sang chọn mẫu hoa khác
+      const switchPick = detectFlowerSelectionIntent(cleanUserText);
+      if (switchPick) {
+        startChatOrderForFlower(switchPick.flower, switchPick.qty, cleanUserText);
+        return;
+      }
+
+      // Bước 1: Đang hỏi SỐ LƯỢNG
+      if (chatOrderDraft.step === "ask_qty") {
+        const wordNums = { mot: 1, hai: 2, ba: 3, bon: 4, tu: 4, nam: 5, sau: 6, bay: 7, tam: 8, chin: 9, muoi: 10 };
+        let parsedQty = null;
+        const digitMatch = norm.match(/\b(\d{1,2})\b/);
+        if (digitMatch) {
+          parsedQty = parseInt(digitMatch[1], 10);
+        } else {
+          for (const [w, val] of Object.entries(wordNums)) {
+            if (new RegExp(`\\b${w}\\b`).test(norm)) {
+              parsedQty = val;
+              break;
+            }
+          }
+        }
+
+        if (parsedQty !== null) {
+          const maxStock = Number(chatOrderDraft.flower.stock_quantity ?? 20);
+          if (parsedQty < 1 || parsedQty > maxStock) {
+            setMessages((prev) => [
+              ...prev,
+              { sender: "user", text: cleanUserText },
+              {
+                sender: "bot",
+                text: `Hiện mẫu **${chatOrderDraft.flower.name}** đang có sẵn **${maxStock} bó**. Bạn chọn số lượng từ 1 đến ${maxStock} giúp mình nhé!`,
+                quickQty: true,
+              },
+            ]);
+            return;
+          }
+          const nextDraft = { ...chatOrderDraft, quantity: parsedQty, step: "ask_info" };
+          setChatOrderDraft(nextDraft);
+          const total = chatOrderDraft.flower.price * parsedQty;
+          setMessages((prev) => [
+            ...prev,
+            { sender: "user", text: cleanUserText },
+            {
+              sender: "bot",
+              text:
+                `Tuyệt vời! Mình đã ghi nhận **${parsedQty} × ${chatOrderDraft.flower.name}** — Tổng cộng: **${total.toLocaleString("vi-VN")} đ**.\n\n` +
+                `Bạn hãy **nhắn thông tin giao hàng** theo mẫu: \`Họ tên, SĐT, Địa chỉ, Lời chúc\` **hoặc điền & bấm xác nhận ngay trên phiếu bên dưới** nhé!`,
+            },
+          ]);
+          return;
+        }
+      }
+
+      // Bước 2: Đang thu thập THÔNG TIN GIAO HÀNG
+      if (chatOrderDraft.step === "ask_info") {
+        // Nếu khách nhắn "xác nhận" / "đặt luôn" / "ok" khi đã đủ thông tin
+        if (/^(xac nhan|dat luon|ok|chot don|dong y)/.test(norm)) {
+          setMessages((prev) => [...prev, { sender: "user", text: cleanUserText }]);
+          await submitChatOrder(chatOrderDraft);
+          return;
+        }
+
+        const updatedDraft = extractOrderInfoFromText(cleanUserText, chatOrderDraft);
+        const infoChanged =
+          updatedDraft.customerName !== chatOrderDraft.customerName ||
+          updatedDraft.customerPhone !== chatOrderDraft.customerPhone ||
+          updatedDraft.deliveryAddress !== chatOrderDraft.deliveryAddress ||
+          updatedDraft.cardMessage !== chatOrderDraft.cardMessage ||
+          updatedDraft.paymentMethod !== chatOrderDraft.paymentMethod;
+
+        if (infoChanged) {
+          setChatOrderDraft(updatedDraft);
+          setMessages((prev) => [...prev, { sender: "user", text: cleanUserText }]);
+          if (updatedDraft.customerName && updatedDraft.customerPhone && updatedDraft.deliveryAddress) {
+            await submitChatOrder(updatedDraft);
+          } else {
+            const missing = [];
+            if (!updatedDraft.customerName) missing.push("Họ tên người nhận");
+            if (!updatedDraft.customerPhone) missing.push("Số điện thoại");
+            if (!updatedDraft.deliveryAddress) missing.push("Địa chỉ giao hoa");
+            setMessages((prev) => [
+              ...prev,
+              {
+                sender: "bot",
+                text: `Mình đã lưu thông tin bạn vừa gửi rồi ạ! Bạn vui lòng bổ sung thêm **${missing.join(", ")}** (nhắn trực tiếp hoặc điền vào phiếu bên dưới) để mình chốt đơn ngay nhé 🌸`,
+              },
+            ]);
+          }
+          return;
+        }
+      }
+    }
+
+    // B. Nhận diện khách chọn mua bó hoa từ danh sách vừa gợi ý (vd: "mình muốn mua loại đầu tiên")
+    if (!imgToSend) {
+      const picked = detectFlowerSelectionIntent(cleanUserText);
+      if (picked) {
+        startChatOrderForFlower(picked.flower, picked.qty, cleanUserText);
+        return;
+      }
+    }
+
+    // C. Luồng tư vấn / nhận diện / hỏi đáp thông thường qua Backend AI
+    const userMsg = {
+      sender: "user",
+      text: cleanUserText,
+      image: imgToSend
+    };
+    setMessages((prev) => [...prev, userMsg]);
     setIsLoading(true);
 
     try {
@@ -794,7 +1241,7 @@ export default function App() {
           "Content-Type": "application/json",
           ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
         },
-        body: JSON.stringify({ 
+        body: JSON.stringify({
           mode: imgToSend ? "identify_flower" : "chat",
           message: userMsg.text,
           image_base64: imgToSend,
@@ -802,12 +1249,30 @@ export default function App() {
         })
       });
       const data = await res.json();
-      setMessages(prev => [...prev, { sender: "bot", text: data.reply }]);
+      const replyText = data.reply || "Xin lỗi bạn, Florist AI tạm thời chưa phản hồi được. Bạn thử lại giúp mình nhé!";
+
+      // Ghi nhớ danh sách hoa gợi ý mới nhất để khách có thể nhắn "mua loại đầu tiên" / "chọn bó số 2"
+      const tagMatch = replyText.match(/\[SUGGESTED_FLOWERS:\s*([\d,\s]+)\]/);
+      if (tagMatch && flowers.length > 0) {
+        const ids = tagMatch[1]
+          .split(",")
+          .map((id) => parseInt(id.trim(), 10))
+          .filter((id) => !isNaN(id));
+        const matched = ids.map((id) => flowers.find((f) => f.id === id)).filter(Boolean);
+        if (matched.length > 0) {
+          setLastSuggestedFlowers(matched);
+        }
+      }
+
+      setMessages((prev) => [...prev, { sender: "bot", text: replyText }]);
     } catch (error) {
-      setMessages(prev => [...prev, { 
-        sender: "bot", 
-        text: "Ôi, không thể kết nối tới máy chủ AI. Bạn kiểm tra kết nối mạng và thử lại nhé!" 
-      }]);
+      setMessages((prev) => [
+        ...prev,
+        {
+          sender: "bot",
+          text: "Ôi, không thể kết nối tới máy chủ AI. Bạn kiểm tra kết nối mạng và thử lại nhé!"
+        }
+      ]);
     } finally {
       setIsLoading(false);
     }
@@ -1396,7 +1861,8 @@ export default function App() {
               {filteredFlowers.map(f => (
                 <div 
                   key={f.id} 
-                  className="product-card"
+                  id={`flower-card-${f.id}`}
+                  className={`product-card ${highlightedFlowerId === f.id ? 'highlighted-flower-card' : ''}`}
                   onClick={() => { setSelectedFlowerDetail(f); setDetailQty(1); }}
                   title="Bấm để xem thông tin chi tiết hoa trước khi mua"
                 >
@@ -2455,22 +2921,111 @@ export default function App() {
                       <div style={{ fontSize: '11.5px', fontWeight: '800', color: '#be123c', display: 'flex', alignItems: 'center', gap: '5px' }}>
                         <Sparkles size={14} /> GỢI Ý HOA DÀNH CHO BẠN:
                       </div>
-                      {suggestedFlowers.map(f => (
+                      {suggestedFlowers.map((f, fIdx) => (
                         <div key={f.id} className="chat-flower-card">
-                          <img src={f.image_url} alt={f.name} className="chat-flower-img" />
-                          <div className="chat-flower-info">
+                          <span className="chat-flower-index">#{fIdx + 1}</span>
+                          <img
+                            src={f.image_url}
+                            alt={f.name}
+                            className="chat-flower-img"
+                            style={{ cursor: 'pointer' }}
+                            title="Bấm để đi tới mục hoa này"
+                            onClick={() => navigateToFlower(f, true)}
+                          />
+                          <div
+                            className="chat-flower-info"
+                            style={{ cursor: 'pointer' }}
+                            onClick={() => navigateToFlower(f, false)}
+                            title="Bấm để xem vị trí bó hoa trên trang"
+                          >
                             <div className="chat-flower-name" title={f.name}>{f.name}</div>
                             <div className="chat-flower-price">{f.price.toLocaleString('vi-VN')} đ</div>
                           </div>
-                          <button 
-                            className="chat-flower-btn"
-                            onClick={() => addToCart(f)}
-                          >
-                            <ShoppingBag size={12} />
-                            <span>+ Thêm</span>
-                          </button>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                            <button
+                              type="button"
+                              className="chat-flower-btn"
+                              onClick={() => startChatOrderForFlower(f)}
+                              title="AI đặt hàng hộ & mở mục hoa này"
+                            >
+                              <Sparkles size={11} />
+                              <span>Đặt hộ</span>
+                            </button>
+                            <button
+                              type="button"
+                              className="chat-flower-btn secondary"
+                              onClick={() => addToCart(f)}
+                              title="Thêm vào giỏ hàng"
+                            >
+                              <ShoppingBag size={11} />
+                              <span>+ Giỏ</span>
+                            </button>
+                          </div>
                         </div>
                       ))}
+                    </div>
+                  )}
+
+                  {/* Nút mở nhanh mục hoa & chọn nhanh số lượng khi AI đang đặt hộ */}
+                  {m.focusFlower && (
+                    <div className="quick-prompts" style={{ marginTop: '8px' }}>
+                      <button
+                        type="button"
+                        className="prompt-chip"
+                        onClick={() => navigateToFlower(m.focusFlower, true)}
+                      >
+                        👁️ Mở chi tiết {m.focusFlower.name}
+                      </button>
+                    </div>
+                  )}
+
+                  {m.quickQty && chatOrderDraft && chatOrderDraft.step === "ask_qty" && idx === messages.length - 1 && (
+                    <div className="quick-prompts" style={{ marginTop: '8px' }}>
+                      {[1, 2, 3].map((q) => (
+                        <button
+                          key={q}
+                          type="button"
+                          className="prompt-chip"
+                          onClick={() => handleSendMessage(`${q} bó`)}
+                        >
+                          🌸 {q} bó
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        className="prompt-chip"
+                        onClick={() => handleSendMessage("Hủy")}
+                      >
+                        ✕ Chọn mẫu khác
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Thẻ Hóa đơn xác nhận đặt hàng thành công ngay trong chat */}
+                  {m.orderReceipt && (
+                    <div className="chat-order-receipt">
+                      <div className="chat-receipt-head">
+                        <span>✅ Đơn hàng {m.orderReceipt.order_code}</span>
+                        <span>{m.orderReceipt.total_amount.toLocaleString('vi-VN')} đ</span>
+                      </div>
+                      <div className="chat-receipt-body">
+                        <div>🌸 <strong>{m.orderReceipt.quantity} × {m.orderReceipt.flower_name}</strong></div>
+                        <div>👤 {m.orderReceipt.customer_name} • {m.orderReceipt.customer_phone}</div>
+                        <div>📍 {m.orderReceipt.delivery_address}</div>
+                        {m.orderReceipt.card_message && <div>💌 "{m.orderReceipt.card_message}"</div>}
+                        <div>
+                          💳 {m.orderReceipt.payment_method === "vietqr" ? "Chuyển khoản VietQR (MBBank)" : "Thanh toán khi nhận hoa (COD)"}
+                        </div>
+                      </div>
+                      {m.orderReceipt.payment_method === "vietqr" && (
+                        <div style={{ textAlign: 'center', marginTop: '8px' }}>
+                          <img
+                            src={`https://img.vietqr.io/image/MB-0345678999-compact2.png?amount=${m.orderReceipt.total_amount}&addInfo=${m.orderReceipt.order_code}&accountName=TIEM%20HOA%20SMART%20FLOWER`}
+                            alt="VietQR"
+                            style={{ width: '160px', height: '160px', borderRadius: '10px', border: '1.5px solid #be123c' }}
+                          />
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -2494,11 +3049,89 @@ export default function App() {
                 </div>
               );
             })}
+
+            {/* PHIẾU ĐẶT HÀNG HỘ TƯƠNG TÁC NGAY TRONG KHUNG CHAT */}
+            {chatOrderDraft && chatOrderDraft.step === "ask_info" && (
+              <div className="chat-inline-order-card">
+                <div className="chat-inline-order-title">
+                  <span>🛍️ Phiếu Đặt Hoa Hộ — Florist AI</span>
+                  <button
+                    type="button"
+                    onClick={() => handleSendMessage("Hủy")}
+                    style={{ border: 'none', background: 'transparent', color: '#9f1239', cursor: 'pointer', fontSize: '12px', fontWeight: '700' }}
+                  >
+                    ✕ Hủy
+                  </button>
+                </div>
+                <div className="chat-inline-order-summary">
+                  <strong>{chatOrderDraft.quantity} × {chatOrderDraft.flower.name}</strong>
+                  <span style={{ color: '#be123c', fontWeight: '800' }}>
+                    {(chatOrderDraft.flower.price * chatOrderDraft.quantity).toLocaleString('vi-VN')} đ
+                  </span>
+                </div>
+                <div className="chat-inline-order-fields">
+                  <input
+                    type="text"
+                    placeholder="Họ tên người nhận *"
+                    value={chatOrderDraft.customerName}
+                    onChange={(e) => setChatOrderDraft((d) => ({ ...d, customerName: e.target.value }))}
+                  />
+                  <input
+                    type="tel"
+                    placeholder="Số điện thoại *"
+                    value={chatOrderDraft.customerPhone}
+                    onChange={(e) => setChatOrderDraft((d) => ({ ...d, customerPhone: e.target.value }))}
+                  />
+                  <input
+                    type="text"
+                    placeholder="Địa chỉ giao hoa *"
+                    value={chatOrderDraft.deliveryAddress}
+                    onChange={(e) => setChatOrderDraft((d) => ({ ...d, deliveryAddress: e.target.value }))}
+                  />
+                  <input
+                    type="text"
+                    placeholder="Lời chúc in thiệp (tùy chọn)"
+                    value={chatOrderDraft.cardMessage}
+                    onChange={(e) => setChatOrderDraft((d) => ({ ...d, cardMessage: e.target.value }))}
+                  />
+                  <div className="chat-inline-pay-row">
+                    <label className={chatOrderDraft.paymentMethod === "vietqr" ? "active" : ""}>
+                      <input
+                        type="radio"
+                        name="chatPayMethod"
+                        checked={chatOrderDraft.paymentMethod === "vietqr"}
+                        onChange={() => setChatOrderDraft((d) => ({ ...d, paymentMethod: "vietqr" }))}
+                      />
+                      <span>💳 VietQR</span>
+                    </label>
+                    <label className={chatOrderDraft.paymentMethod === "cod" ? "active" : ""}>
+                      <input
+                        type="radio"
+                        name="chatPayMethod"
+                        checked={chatOrderDraft.paymentMethod === "cod"}
+                        onChange={() => setChatOrderDraft((d) => ({ ...d, paymentMethod: "cod" }))}
+                      />
+                      <span>💵 COD</span>
+                    </label>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="chat-inline-order-submit"
+                  disabled={isPlacingChatOrder}
+                  onClick={() => submitChatOrder(chatOrderDraft)}
+                >
+                  {isPlacingChatOrder ? "Đang tạo đơn hàng..." : "✅ Xác nhận đặt hàng ngay"}
+                </button>
+              </div>
+            )}
+
             {isLoading && (
               <div className="message bot" style={{ fontStyle: 'italic', color: '#059669', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <span className="spin">🌸</span> Florist AI đang trả lời siêu tốc...
               </div>
             )}
+            <div ref={chatEndRef} />
           </div>
 
           {/* XEM TRƯỚC ẢNH GỬI TRONG CHAT */}

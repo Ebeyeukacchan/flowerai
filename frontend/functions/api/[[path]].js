@@ -751,44 +751,45 @@ function smartCatalogChatFallback(userMessage) {
     candidates.sort((a, b) => b.score - a.score || a.flower.id - b.flower.id);
   }
 
-  let picks = candidates.filter((c) => c.score > 0).slice(0, 2).map((c) => c.flower);
+  let picks = candidates.filter((c) => c.score > 0).slice(0, 3).map((c) => c.flower);
   if (picks.length === 0) {
     if (maxBudget !== null) {
-      picks = [...FLOWERS_DATA]
+      picks = [...activeFlowers]
         .filter((f) => !normalizeVietnamese(f.occasion).includes("chia buon") && f.price <= maxBudget)
         .sort((a, b) => b.price - a.price)
-        .slice(0, 2);
+        .slice(0, 3);
     }
     if (picks.length === 0) {
-      picks = [FLOWERS_DATA[0], FLOWERS_DATA[2]];
+      picks = activeFlowers.slice(0, 3);
     }
   }
 
   const p1 = picks[0];
   const p2 = picks[1];
   const idsStr = picks.map((p) => p.id).join(", ");
+  const numberedList = picks
+    .map((p, i) => `${i + 1}. ${p.name} — ${Number(p.price).toLocaleString("vi-VN")}đ`)
+    .join("\n");
+  const orderHint = `\nBạn có thể nhắn "mua loại đầu tiên" / "chọn bó số 2" hoặc bấm "Đặt hộ" bên dưới để mình đặt hàng và mở đúng mục hoa đó cho bạn nhé!`;
 
   // 5. Trả lời đúng trọng tâm câu hỏi (hỏi giá / hỏi ý nghĩa / hỏi ngân sách / hỏi tặng ai)
   if (/(gia bao nhieu|bao nhieu tien|gia sao|may tien)/.test(norm)) {
-    const priceDesc = p2
-      ? `${p1.name} hiện có giá ${Number(p1.price).toLocaleString("vi-VN")}đ, ngoài ra bạn có thể tham khảo thêm ${p2.name} (${Number(p2.price).toLocaleString("vi-VN")}đ).`
-      : `${p1.name} hiện có giá ${Number(p1.price).toLocaleString("vi-VN")}đ tại Smart Flower.`;
-    return `${priceDesc} Tất cả đều được tặng kèm thiệp thiết kế và giao hỏa tốc 60 phút!\n\n[SUGGESTED_FLOWERS: ${idsStr}]`;
+    return `Các mẫu hoa phù hợp tại Smart Flower gồm:\n${numberedList}\nTất cả đều được tặng kèm thiệp thiết kế và giao hỏa tốc 60 phút!${orderHint}\n\n[SUGGESTED_FLOWERS: ${idsStr}]`;
   }
 
   if (/(y nghia|tuong trung|bieu tuong)/.test(norm)) {
-    return `${p1.name} mang thông điệp tinh tế: "${p1.meaning}". Smart Flower gợi ý bạn các mẫu hoa tươi Đà Lạt tiêu biểu ngay bên dưới nhé!\n\n[SUGGESTED_FLOWERS: ${idsStr}]`;
+    return `${p1.name} mang thông điệp tinh tế: "${p1.meaning}". Các mẫu hoa tiêu biểu cho bạn:\n${numberedList}${orderHint}\n\n[SUGGESTED_FLOWERS: ${idsStr}]`;
   }
 
   if (maxBudget !== null) {
-    return `Trong tầm giá dưới ${Number(maxBudget).toLocaleString("vi-VN")}đ, Smart Flower tuyển chọn cho bạn ${p1.name}${p2 ? ` và ${p2.name}` : ""} — vừa tươi đẹp sang trọng vừa cực kỳ hợp ngân sách!\n\n[SUGGESTED_FLOWERS: ${idsStr}]`;
+    return `Trong tầm giá dưới ${Number(maxBudget).toLocaleString("vi-VN")}đ, Smart Flower tuyển chọn cho bạn:\n${numberedList}${orderHint}\n\n[SUGGESTED_FLOWERS: ${idsStr}]`;
   }
 
   if (/(tang me|cho me|20\/10|8\/3|phu nu)/.test(norm)) {
-    return `Tặng Mẹ và những người phụ nữ yêu thương, bạn nên chọn ${p1.name}${p2 ? ` hoặc ${p2.name}` : ""} — tôn vinh nét đẹp đằm thắm, lòng biết ơn và lời chúc sức khỏe bình an!\n\n[SUGGESTED_FLOWERS: ${idsStr}]`;
+    return `Tặng Mẹ và những người phụ nữ yêu thương, Smart Flower gợi ý danh sách hoa đằm thắm, ý nghĩa:\n${numberedList}${orderHint}\n\n[SUGGESTED_FLOWERS: ${idsStr}]`;
   }
 
-  return `Dựa trên mong muốn của bạn, Florist AI gợi ý ${p1.name}${p2 ? ` và ${p2.name}` : ""} — mang ý nghĩa "${p1.meaning}". Bạn bấm xem hoặc thêm thẳng vào giỏ hàng bên dưới nhé!\n\n[SUGGESTED_FLOWERS: ${idsStr}]`;
+  return `Dựa trên nhu cầu của bạn, Florist AI gợi ý danh sách mẫu hoa tươi Đà Lạt phù hợp nhất:\n${numberedList}${orderHint}\n\n[SUGGESTED_FLOWERS: ${idsStr}]`;
 }
 
 async function handleChat(body, env) {
@@ -885,9 +886,9 @@ ${catalog}`;
 
     const systemPrompt = `Bạn là "Florist AI" - Chuyên gia tư vấn hoa tươi thông minh của tiệm hoa "Smart Flower" (Cơ sở 1: Đường Z115, TP. Thái Nguyên; Cơ sở 2: 86 Nguyễn Trãi, Hà Nội; giao hỏa tốc 60 phút, thanh toán VietQR/COD).
 QUY TẮC:
-1. Trả lời tự nhiên, thân thiện, đúng trọng tâm câu hỏi khách (2-3 câu ngắn gọn, súc tích).
+1. Trả lời tự nhiên, thân thiện, đúng trọng tâm câu hỏi khách.
 2. KHÔNG dùng dấu ** hay ##, KHÔNG ghi chữ "ID" trong lời dẫn.
-3. Nếu khách hỏi tư vấn/chọn hoa/giá/ý nghĩa loài hoa, ở dòng cuối cùng bắt buộc ghi 2 mã hoa phù hợp nhất từ danh sách shop: [SUGGESTED_FLOWERS: id1, id2]
+3. Nếu khách hỏi tư vấn/chọn hoa/giá/ý nghĩa loài hoa, hãy liệt kê 3 mẫu hoa phù hợp nhất đánh số 1., 2., 3. kèm giá bán, mời khách nhắn "mua loại đầu tiên" hoặc "chọn bó số 2" để đặt hộ, và ở dòng cuối cùng bắt buộc ghi đúng 3 mã hoa đó theo cú pháp: [SUGGESTED_FLOWERS: id1, id2, id3]
 
 DANH SÁCH 50 MẪU HOA CỦA SHOP:
 ${catalog}`;

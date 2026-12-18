@@ -3240,3 +3240,176 @@ h1, h2, h3, .font-serif {
     flex-wrap: wrap;
   }
 }
+
+
+/* ============================================================================
+   AI ORDER ASSISTANT & FLOWER SPOTLIGHT HIGHLIGHT
+   ============================================================================ */
+@keyframes flowerSpotlightPulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(190, 18, 60, 0.55), 0 18px 36px rgba(190, 18, 60, 0.25);
+    transform: translateY(-4px) scale(1.015);
+  }
+  50% {
+    box-shadow: 0 0 0 12px rgba(190, 18, 60, 0.08), 0 22px 44px rgba(190, 18, 60, 0.3);
+    transform: translateY(-6px) scale(1.02);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(190, 18, 60, 0.55), 0 18px 36px rgba(190, 18, 60, 0.25);
+    transform: translateY(-4px) scale(1.015);
+  }
+}
+
+.highlighted-flower-card {
+  border: 2.5px solid #be123c !important;
+  animation: flowerSpotlightPulse 1.3s ease-in-out infinite;
+  position: relative;
+  z-index: 5;
+}
+
+.chat-flower-index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  background: #8f233d;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.chat-flower-btn.secondary {
+  background: #fff1f5 !important;
+  color: #8f233d !important;
+  border: 1px solid #fecdd3 !important;
+}
+
+.chat-inline-order-card {
+  background: #fff8fa;
+  border: 1.5px solid #f43f5e;
+  border-radius: 16px;
+  padding: 12px;
+  margin-top: 4px;
+  box-shadow: 0 6px 18px rgba(143, 35, 61, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.chat-inline-order-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #8f233d;
+}
+
+.chat-inline-order-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  background: #ffffff;
+  border: 1px solid #fecdd3;
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 12.5px;
+  color: #1e293b;
+}
+
+.chat-inline-order-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.chat-inline-order-fields input[type="text"],
+.chat-inline-order-fields input[type="tel"] {
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 9px;
+  border: 1px solid #e2d5d9;
+  font-size: 12.5px;
+  outline: none;
+  background: #ffffff;
+}
+
+.chat-inline-order-fields input:focus {
+  border-color: #8f233d;
+}
+
+.chat-inline-pay-row {
+  display: flex;
+  gap: 8px;
+}
+
+.chat-inline-pay-row label {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  border: 1px solid #e2d5d9;
+  background: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  color: #475569;
+  cursor: pointer;
+}
+
+.chat-inline-pay-row label.active {
+  border-color: #8f233d;
+  background: #fff1f5;
+  color: #8f233d;
+}
+
+.chat-inline-order-submit {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: none;
+  background: linear-gradient(135deg, #8f233d 0%, #be123c 100%);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.chat-inline-order-submit:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.chat-order-receipt {
+  margin-top: 8px;
+  background: #f0fdf4;
+  border: 1.5px solid #86efac;
+  border-radius: 14px;
+  padding: 10px 12px;
+  font-size: 12.2px;
+  color: #1e293b;
+}
+
+.chat-receipt-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 800;
+  color: #065f46;
+  padding-bottom: 6px;
+  margin-bottom: 6px;
+  border-bottom: 1px dashed #86efac;
+}
+
+.chat-receipt-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  line-height: 1.45;
+}
