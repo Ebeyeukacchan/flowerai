@@ -704,6 +704,70 @@ function smartCatalogChatFallback(userMessage) {
     return `Hiện tại cửa hàng Smart Flower chưa có bó hoa nào dưới ${Number(maxBudget).toLocaleString("vi-VN")}đ. Mức giá thấp nhất đang mở bán tại tiệm là từ ${Number(cheapestPrice).toLocaleString("vi-VN")}đ; nếu bạn muốn nâng nhẹ ngân sách, mình rất sẵn lòng gợi ý ngay nhé!`;
   }
 
+  // 4a. Phát hiện khi khách hỏi mua loài hoa KHÔNG có trong danh mục 50 mẫu hoa của cửa hàng
+  const catalogBlob = activeFlowers
+    .map((f) => normalizeVietnamese(`${f.name} ${f.main_flowers} ${f.description}`))
+    .join(" | ");
+  const knownExternalSpecies = [
+    ["hoa sen", "hoa sen"],
+    ["hoa sung", "hoa súng"],
+    ["hoa anh dao", "hoa anh đào"],
+    ["hoa dao", "hoa đào"],
+    ["hoa mai", "hoa mai"],
+    ["hoa phuong", "hoa phượng"],
+    ["bo cong anh", "hoa bồ công anh"],
+    ["da quy", "hoa dã quỳ"],
+    ["bang lang", "hoa bằng lăng"],
+    ["hoa sua", "hoa sữa"],
+    ["hoa su", "hoa sứ"],
+    ["loa ken", "hoa loa kèn"],
+    ["lay on", "hoa lay ơn"],
+    ["thuoc duoc", "hoa thược dược"],
+    ["thuy tien", "hoa thủy tiên"],
+    ["do quyen", "hoa đỗ quyên"],
+    ["moc lan", "hoa mộc lan"],
+    ["ngoc lan", "hoa ngọc lan"],
+    ["tu dang", "hoa tử đằng"],
+    ["hoa nhai", "hoa nhài"],
+    ["hoa tra", "hoa trà"],
+    ["hoa ban", "hoa ban"],
+    ["hoa gao", "hoa gạo"],
+    ["hoa giay", "hoa giấy"],
+    ["thien dieu", "hoa thiên điểu"],
+    ["mao luong", "hoa mao lương"],
+    ["tam giac mach", "hoa tam giác mạch"],
+    ["hoa hong den", "hoa hồng đen"],
+    ["tulip den", "hoa tulip đen"],
+    ["cuc hoa mi", "hoa cúc họa mi"],
+    ["hoa bat tu", "hoa bất tử"],
+    ["hoa sap", "hoa sáp"],
+    ["hoa gia", "hoa giả"],
+    ["hoa lua", "hoa lụa"],
+    ["hoa kho", "hoa khô"],
+  ];
+
+  let missingFlowerLabel = null;
+  for (const [needle, label] of knownExternalSpecies) {
+    const rx = new RegExp(`(^|[^a-z])${needle}([^a-z]|$)`);
+    if (rx.test(norm) && !catalogBlob.includes(needle)) {
+      missingFlowerLabel = label;
+      break;
+    }
+  }
+
+  if (missingFlowerLabel) {
+    const altPicks = [activeFlowers[0], activeFlowers[2], activeFlowers[5]].filter(Boolean).slice(0, 3);
+    const altList = altPicks
+      .map((p, i) => `${i + 1}. ${p.name} — ${Number(p.price).toLocaleString("vi-VN")}đ`)
+      .join("\n");
+    const altIds = altPicks.map((p) => p.id).join(", ");
+    return (
+      `Hiện tại cửa hàng Smart Flower chưa kinh doanh ${missingFlowerLabel} trong danh mục 50 mẫu hoa tươi đang mở bán ạ.\n` +
+      `Bạn có thể tham khảo 3 mẫu hoa tươi Đà Lạt được ưa chuộng đang có sẵn để thay thế:\n${altList}\n` +
+      `Nếu thích mẫu nào, bạn nhắn "mua loại đầu tiên" để mình đặt hộ, hoặc nhắn "gặp nhân viên" / gọi hotline 1900 6868 để đặt thiết kế riêng theo yêu cầu nhé!\n\n[SUGGESTED_FLOWERS: ${altIds}]`
+    );
+  }
+
   const candidates = activeFlowers.map((f) => {
     const fName = normalizeVietnamese(f.name);
     const fMain = normalizeVietnamese(f.main_flowers);
@@ -889,6 +953,7 @@ QUY TẮC:
 1. Trả lời tự nhiên, thân thiện, đúng trọng tâm câu hỏi khách.
 2. KHÔNG dùng dấu ** hay ##, KHÔNG ghi chữ "ID" trong lời dẫn.
 3. Nếu khách hỏi tư vấn/chọn hoa/giá/ý nghĩa loài hoa, hãy liệt kê 3 mẫu hoa phù hợp nhất đánh số 1., 2., 3. kèm giá bán, mời khách nhắn "mua loại đầu tiên" hoặc "chọn bó số 2" để đặt hộ, và ở dòng cuối cùng bắt buộc ghi đúng 3 mã hoa đó theo cú pháp: [SUGGESTED_FLOWERS: id1, id2, id3]
+4. Nếu khách hỏi mua một loài hoa KHÔNG có trong danh sách 50 mẫu hoa của shop (ví dụ: hoa sen, hoa anh đào, hoa mai, hoa sáp, hoa giả...), TUYỆT ĐỐI KHÔNG bịa là tiệm có bán; phải báo rõ hiện cửa hàng chưa kinh doanh loại hoa đó, sau đó gợi ý lịch sự 3 mẫu hoa tươi tương đồng đang có sẵn (đánh số 1., 2., 3.) hoặc mời khách liên hệ hotline 1900 6868 để đặt thiết kế riêng.
 
 DANH SÁCH 50 MẪU HOA CỦA SHOP:
 ${catalog}`;
