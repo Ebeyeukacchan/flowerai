@@ -1025,14 +1025,18 @@ export default function App() {
         nonPhoneSegs.push(seg);
       }
 
-      if (nonPhoneSegs.length > 0 && !updated.customerName) {
+      // Khi khách chủ động nhắn đầy đủ nhiều trường cách nhau bằng dấu phẩy (Tên, SĐT, Địa chỉ, Lời chúc)
+      // thì ưu tiên ghi đè theo đúng thông tin khách vừa nhập thay vì giữ giá trị điền sẵn từ tài khoản
+      if (nonPhoneSegs.length >= 2) {
         updated.customerName = nonPhoneSegs.shift();
-      }
-      if (nonPhoneSegs.length > 0 && !updated.deliveryAddress) {
         updated.deliveryAddress = nonPhoneSegs.shift();
-      }
-      if (nonPhoneSegs.length > 0 && !updated.cardMessage) {
-        updated.cardMessage = nonPhoneSegs.join(", ");
+        if (nonPhoneSegs.length > 0) {
+          updated.cardMessage = nonPhoneSegs.join(", ");
+        }
+      } else if (nonPhoneSegs.length === 1) {
+        if (!updated.customerName) updated.customerName = nonPhoneSegs[0];
+        else if (!updated.deliveryAddress) updated.deliveryAddress = nonPhoneSegs[0];
+        else updated.cardMessage = nonPhoneSegs[0];
       }
     } else if (!phoneMatch) {
       // Nhắn từng trường một
